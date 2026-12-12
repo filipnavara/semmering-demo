@@ -7,6 +7,70 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
+# Two tracks from the loop exit to the far side of the Barrandov climb.
+TRAM_TILES = {(51, 44), (51, 43), (51, 42), (50, 42), (49, 42), (49, 41)}
+
+
+def elevated(tile, e):
+    return (tile["i"], tile["j"]) in TRAM_TILES and max(
+        y for x, y in e["pts"]
+    ) <= -1927.42
+
+
+def bake_tram(root):
+    from scipy.interpolate import CubicSpline, PchipInterpolator
+
+    tracks = []
+    for i, j in sorted(TRAM_TILES):
+        t = json.load(open(root / f"public/data/praha_now/tiles/{i}_{j}.json"))
+        tracks.extend(
+            e["pts"] for e in t["rails"] if e["kind"] == "tram" and elevated(t, e)
+        )
+    # Both alignments run monotonically west, with opposite digitisation directions.
+    paths = []
+    for sign in (1, -1):
+        pts = np.unique(
+            [pt for l in tracks if np.sign(l[0][0] - l[-1][0]) == sign for pt in l],
+            axis=0,
+        )[::-1]
+        d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
+        assert 1065 < d[-1] < 1075
+        paths.append(CubicSpline(d / d[-1], pts)(np.linspace(0, 1, 1071)))
+    axis = np.mean(paths, axis=0)
+    # Metres from the junction / deck altitude from IPR Mosty 1000198 and
+    # 1000174. Blend into the terrain at the stops and the short saddle.
+    profile = PchipInterpolator(
+        [0, 20, 50, 80, 145, 298, 450, 545, 608, 650, 706, 848, 998, 1034, 1055, 1070],
+        [
+            194.95,
+            195.46,
+            196.08,
+            197.35,
+            200.6,
+            209.8,
+            218.9,
+            224.7,
+            228.45,
+            231.48,
+            234.45,
+            243.2,
+            252.3,
+            255.18,
+            256.8,
+            257.14,
+        ],
+    )
+    s = np.arange(0, 1071, 5)
+    data = np.c_[
+        axis[s, 0],
+        profile(s),
+        -axis[s, 1],
+        np.linalg.norm(paths[1][s] - paths[0][s], axis=1) / 2,
+    ]
+    assert np.all((data[:, 3] > 1.35) & (data[:, 3] < 2))
+    Path("barrandov.json").write_text(json.dumps(data.round(3).tolist()) + "\n")
+
+
 def markings(tile):
     # Palette indices correspond to the render layers in streets.js.
     for key, style in [
@@ -78,7 +142,7 @@ def markings(tile):
             r = (b - a)[::-1] * [2.8, -2.8]
             yield 5, sh.Polygon([a - r, a + r, b + r, b - r])
     for e in tile["rails"]:
-        if e["kind"] != "tram":
+        if e["kind"] != "tram" or elevated(tile, e):
             continue
         line = sh.LineString(e["pts"])
         for sign in (-1, 1):
@@ -117,6 +181,7 @@ def drape(faces, items):
 
 
 def build(root):
+    bake_tram(root)
     world = json.load(gzip.open("public/world.bin"))
     base = np.array(world["base"])
     heights = (

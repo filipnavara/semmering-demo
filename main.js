@@ -1,3 +1,4 @@
+import { barrandov, tramClearance } from "./tram.js";
 import { upperViaduct, jinonice } from "./crossings.js";
 import { streets } from "./streets.js";
 import { passengers } from "./passengers.js";
@@ -277,7 +278,7 @@ for (let i = 0; i < extra.length; i += 5) trees.push(extra.subarray(i, i + 5));
 // Protect the clearances of all sidings, including the line below each bridge.
 const railCells = new Map();
 const cellKey = (x, z) => Math.floor(x / 12) * 10000 + Math.floor(z / 12);
-for (const line of rails)
+for (const line of [...rails, ...tramClearance])
   for (const p of line) {
     const key = cellKey(p[0], p[2]);
     if (!railCells.has(key)) railCells.set(key, []);
@@ -389,6 +390,7 @@ for (let s = -120; s < 8040; s += 4) {
 }
 upperViaduct(pos, mesh);
 jinonice(beam, mesh);
+barrandov(beam, mesh, elevation);
 function sign(label, s, x) {
   const c = document.createElement("canvas");
   c.width = 1024;
