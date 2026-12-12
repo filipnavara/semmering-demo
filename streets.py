@@ -192,6 +192,26 @@ def build(root):
     )
     tree = cKDTree(np.array(world["route"])[:, [0, 2]] * [1, -1])
     roof = triangles(np.array(world["cover"])[:, :, [0, 2, 1]] * [1, -1, 1])
+    # These elevated roads are included in the otherwise ground-level
+    # paving polygons. Drop their paint and asphalt below the bridge decks.
+    overhead = [
+        (
+            sh.LineString(
+                [
+                    (-4201, -339),
+                    (-4195, -405),
+                    (-4185, -461),
+                    (-4172, -519),
+                    (-4159, -572),
+                    (-4150, -630),
+                    (-4144, -683),
+                ]
+            ).buffer(14),
+            201.4,
+        ),
+        (sh.LineString([(-4792, -418), (-4803, -446)]).buffer(6), 275.8),
+        (sh.LineString([(-4027, -1084), (-4065, -1129)]).buffer(9), 201.0),
+    ]
     output = bytearray()
     counts = np.zeros(8, int)
     for i, j in np.ndindex(31, 31):
@@ -227,6 +247,10 @@ def build(root):
         if mask.any():
             r, k = tree.query(xyz[:, :, :2].mean(1))
             ok &= ~((k >= 236) & (k < 816) & (r < 14) & (xyz[:, :, 2].mean(1) < 218))
+        for footprint, ceiling in overhead:
+            if footprint.distance(sh.Point(origin + 125)) < 180:
+                x, y, z = xyz.mean(1).T
+                ok &= ~((z < ceiling) & sh.contains_xy(footprint, x, y))
         use = np.repeat(ok, 3)
         pts, types = pts[use], types[use]
         counts += np.bincount(types, minlength=8)

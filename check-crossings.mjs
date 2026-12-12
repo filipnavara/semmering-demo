@@ -2,7 +2,7 @@ import { gunzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { upperViaduct, jinonice } from "./crossings.js";
+import { upperViaduct, roadBridges } from "./crossings.js";
 import { facadeCoordinates } from "./scenery.js";
 const w = JSON.parse(gunzipSync(readFileSync("public/world.bin")));
 const V = T.Vector3,
@@ -39,9 +39,14 @@ function beam(a, b, width, height) {
   obj.updateMatrixWorld();
 }
 upperViaduct(pos, mesh);
-jinonice(beam, mesh);
+roadBridges(beam, mesh);
+const railLines = w.rails.map((l) => l.map((p) => new V(...p)));
 const ray = new T.Raycaster();
 function check(name, center, radius, tracks) {
+  const nearby = structures.filter(
+    (obj) =>
+      new T.Box3().setFromObject(obj).distanceToPoint(center) < radius + 50,
+  );
   let min = Infinity,
     covered = 0;
   const lanes = new Set();
@@ -59,7 +64,7 @@ function check(name, center, radius, tracks) {
           .addScaledVector(up, 0.452);
         for (const x of [-2.5, -1.5, 0, 1.5, 2.5]) {
           ray.set(origin.clone().addScaledVector(side, x), up);
-          const hit = ray.intersectObjects(structures, false)[0];
+          const hit = ray.intersectObjects(nearby, false)[0];
           if (hit) {
             min = Math.min(min, hit.distance);
             covered++;
@@ -71,7 +76,7 @@ function check(name, center, radius, tracks) {
             origin.clone().addScaledVector(up, 1),
             side.clone().multiplyScalar(sign),
           );
-          const hit = ray.intersectObjects(structures, false)[0];
+          const hit = ray.intersectObjects(nearby, false)[0];
           assert(!hit || hit.distance > 2.5, name + " pier obstructs track");
         }
       }
@@ -86,14 +91,21 @@ function check(name, center, radius, tracks) {
   );
   assert(lanes.size === 5 && min > 5.5);
 }
-check(
-  "Upper viaduct",
-  new V(-5369, 219, 2045),
-  13,
-  w.rails.map((l) => l.map((p) => new V(...p))),
-);
+check("Upper viaduct", new V(-5369, 219, 2045), 13, railLines);
 check("Radlická", at(7854), 19, [route]);
 check("Footbridge", at(7885), 10, [route]);
+for (const [name, distance, radius] of [
+  ["Nuselský most", 2408, 28],
+  ["Dobříšská", 5442, 150],
+  ["Křížová", 5966, 15],
+  ["Nový Zlíchov", 6054, 12],
+  ["Kosořská", 7696, 14],
+  ["Žvahov footbridge", 8706, 14],
+  ["U Dívčích hradů", 10630, 12],
+])
+  check(name, at(distance - w.prefix), radius, railLines);
+check("Na Zlíchově", new V(-4042, 195, 1104), 28, railLines);
+
 // No windows above the eaves on either a connected or separate gable.
 const wall = [
   0, 0, 0, 6, 0, 0, 6, 6, 0, 0, 0, 0, 6, 6, 0, 0, 6, 0, 0, 6, 0, 6, 6, 0, 3, 9,

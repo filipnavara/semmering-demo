@@ -118,14 +118,29 @@ export function upperViaduct(pos, mesh) {
   return mesh(g, mat);
 }
 
-// Radlická and the adjacent curved pedestrian crossing at Jinonice.
-// World east, north and road elevations from IPR 1000313 and 1000683.
-export function jinonice(beam, mesh) {
+export function roadBridges(beam, mesh) {
+  const clearance = [];
   const asphalt = 0x5b5e61,
     concrete = 0xaea99d,
     iron = 0x41545a,
     paint = 0xeee9d9;
-  function deck(path, width, road) {
+  function deck(
+    path,
+    width,
+    lanes,
+    {
+      depth = lanes ? 1.12 : 0.45,
+      ends = [1, path.length - 2],
+      piers,
+      metro = false,
+      bottom = -14,
+      tram = false,
+    } = {},
+  ) {
+    const road = lanes > 0,
+      laneWidth =
+        lanes === 6 ? 3.56 : lanes === 4 ? 3.4 : Math.min(3.9, width - 0.65),
+      curb = (laneWidth * lanes) / 2;
     const axis = path.map(([x, y, z]) => new T.Vector3(x, z, -y));
     const cross = axis.map((p, i) =>
       axis[Math.min(axis.length - 1, i + 1)]
@@ -139,8 +154,18 @@ export function jinonice(beam, mesh) {
         .clone()
         .addScaledVector(cross[i], x)
         .add(new T.Vector3(0, y, 0));
-    const layers = new Map(),
-      depth = road ? 1.12 : 0.45;
+    const layers = new Map();
+    for (let i = 1; i < axis.length; i++) {
+      const count = Math.ceil(axis[i - 1].distanceTo(axis[i]) / 4);
+      for (let j = 0; j <= count; j++)
+        for (let x = -width; x <= width; x += 3)
+          clearance.push(
+            at(i - 1, x)
+              .lerp(at(i, x), j / count)
+              .toArray(),
+          );
+    }
+    const offset = tram ? -3.2 : 0;
     const panel = (color, a, b, c, d) => {
       if (!layers.has(color)) layers.set(color, []);
       layers.get(color).push(a, b, c, a, c, d);
@@ -172,13 +197,32 @@ export function jinonice(beam, mesh) {
           beam(p, p.clone().add(new T.Vector3(0, 1.17, 0)), 0.083, 0.083, iron);
         }
         if (road) {
-          strip(f * 6.82, side, 0.14, 0xbfb8ab);
-          line(f * 6.85, 0.068, 0.14, 0.155, concrete);
-          strip(f * 6.55, f * 6.68, 0.041, paint);
-          strip(f * 0.08, f * 0.2, 0.04, paint);
-          for (let j = 0; j < n; j += 3)
-            strip(f * 3.32, f * 3.47, 0.04, paint, j / n, (j + 1) / n);
+          if (tram && f === 1) {
+            strip(0.7, 7.15, 0.016, 0x897e70);
+            strip(7.15, side, 0.14, 0xbfb8ab);
+            for (const center of [2.26, 5.51])
+              for (const dx of [-0.755, 0.755]) {
+                line(center + dx, 0.037, 0.24, 0.046, 0x3c3936);
+                line(center + dx, 0.069, 0.1, 0.04, 0xcacbc6);
+              }
+          } else strip(offset + f * curb, side, 0.14, 0xbfb8ab);
+          line(offset + f * curb, 0.068, 0.14, 0.155, concrete);
+          strip(
+            offset + f * (curb - 0.29),
+            offset + f * (curb - 0.16),
+            0.041,
+            paint,
+          );
+          if (lanes >= 4) strip(f * 0.08, f * 0.2, 0.04, paint);
         }
+      }
+      if (metro) line(0, -5, 13.2, 8, 0x928e86);
+      if (lanes === 6) line(0, 0.39, 0.45, 0.8, concrete);
+      for (let j = 1; j < lanes; j++) {
+        if (lanes >= 4 && j === lanes / 2) continue;
+        const x = offset + (j - lanes / 2) * laneWidth;
+        for (let k = 0; k < n; k += 4)
+          strip(x - 0.075, x + 0.075, 0.04, paint, k / n, (k + 1) / n);
       }
     }
     for (const [color, faces] of layers) {
@@ -186,15 +230,46 @@ export function jinonice(beam, mesh) {
       g.computeVertexNormals();
       mesh(g, new T.MeshLambertMaterial({ color, side: T.DoubleSide }));
     }
-    for (const i of [1, axis.length - 2]) {
-      beam(at(i, -width, -5.7), at(i, width, -5.7), 1.2, 10.8, concrete);
-      if (road) {
-        const x = i === 1 ? 8 : -8;
+    if (piers) {
+      for (const [i, x] of piers) {
+        const top = metro ? -9 : -depth;
+        const base = metro ? -53 : bottom;
+        for (const f of [-1, 1]) {
+          const offset = x + f * (metro ? 5.4 : 2.6);
+          beam(
+            at(i, offset, base),
+            at(i, offset, top),
+            metro ? 3.7 : 1.8,
+            metro ? 3.7 : 1.8,
+            concrete,
+          );
+        }
+        if (!metro)
+          beam(
+            at(i, -10, top - 0.58),
+            at(i, 10, top - 0.58),
+            2.1,
+            1.2,
+            concrete,
+          );
+      }
+    } else
+      for (const i of ends) {
+        beam(at(i, -width, -5.7), at(i, width, -5.7), 1.2, 10.8, concrete);
+      }
+    if (road)
+      for (const [i, f] of piers
+        ? piers.map(([i]) => [i, i % 2 ? 1 : -1])
+        : [
+            [ends[0], 1],
+            [ends[1], -1],
+          ]) {
+        const x = f * (width - 0.53);
         beam(at(i, x), at(i, x, 7.5), 0.17, 0.17, iron);
         beam(at(i, x, 7.5), at(i, x * 0.65, 7.5), 0.25, 0.2, concrete);
       }
-    }
   }
+  // Radlická and the adjacent footbridge (IPR 1000313 and 1000683).
   deck(
     [
       [-6678.31, -496.66, 299.65],
@@ -205,7 +280,7 @@ export function jinonice(beam, mesh) {
       [-6614.27, -455.97, 295.15],
     ],
     9.4,
-    true,
+    4,
   );
   deck(
     [
@@ -219,6 +294,167 @@ export function jinonice(beam, mesh) {
       [-6664.8, -396.7, 289.1],
     ],
     1.57,
-    false,
+    0,
   );
+  // Road axes in local east, north, elevation. Short spans use IPR Mosty
+  // 1000245, 1000240, 1000182, 1000222 and the mapped Dívčí hrady road.
+  deck(
+    [
+      [-4164, -1114, 209.76],
+      [-4156, -1118, 209.84],
+      [-4141.27, -1125.5, 209.68],
+      [-4136.7, -1128.2, 209.45],
+      [-4133, -1131.6, 209.13],
+    ],
+    5.45,
+    2,
+    { depth: 0.53, ends: [1, 3] },
+  );
+  deck(
+    [
+      [-4160, -1211, 212.38],
+      [-4155.2, -1211.4, 212.24],
+      [-4136.6, -1212, 209.97],
+      [-4131.8, -1211.5, 208.83],
+    ],
+    4.15,
+    2,
+    { depth: 0.5 },
+  );
+  deck(
+    [
+      [-5068.56, -2345.49, 235.72],
+      [-5070.78, -2352.87, 236.05],
+      [-5074.97, -2361.82, 236.95],
+      [-5081.12, -2371.19, 237.99],
+      [-5087.24, -2379.02, 238.62],
+    ],
+    6,
+    2,
+    { ends: [1, 3] },
+  );
+  deck(
+    [
+      [-4997, -1735, 250.58],
+      [-4995, -1744, 250],
+      [-4990, -1766, 248.92],
+      [-4988.6, -1771, 248.62],
+    ],
+    1.5,
+    0,
+  );
+  deck(
+    [
+      [-4790.55, -414.59, 276.32],
+      [-4793.6, -422.5, 276.6],
+      [-4801.2, -442, 277.85],
+      [-4804, -450, 278.28],
+    ],
+    5.65,
+    2,
+  );
+
+  // Dobříšská. Extend the approach over the flattened yard terrain.
+  // Offset each pair of piers to leave the diagonal rail crossing open.
+  deck(
+    [
+      [-4205.7, -298, 201.52],
+      [-4201.4, -339, 202.56],
+      [-4195.3, -405, 203.86],
+      [-4184.6, -461, 204.82],
+      [-4171.75, -518.7, 205.56],
+      [-4159.1, -571.75, 206.14],
+      [-4155.5, -594, 206.33],
+      [-4150, -630.4, 206.51],
+      [-4144.2, -682.5, 206.55],
+      [-4142, -704, 206.36],
+      [-4139.3, -731, 205.82],
+    ],
+    13.2,
+    6,
+    {
+      depth: 1.55,
+      piers: [
+        [1, 0],
+        [2, 0],
+        [3, 0],
+        [4, 0],
+        [5, 6],
+        [7, -5],
+        [8, 0],
+        [9, 0],
+      ],
+    },
+  );
+  // Nuselský most (1000390), including the deep metro box girder.
+  deck(
+    [
+      [-2511.32, 371.5, 239.26],
+      [-2512, 400, 239.96],
+      [-2514.98, 516, 239.6],
+      [-2518, 631, 238.92],
+      [-2521, 746, 238],
+      [-2524, 862, 236.9],
+      [-2526.5, 927, 236.72],
+      [-2526.4, 957, 236.46],
+    ],
+    13.6,
+    6,
+    {
+      depth: 1.48,
+      metro: true,
+      piers: [
+        [2, 0],
+        [3, 0],
+        [4, 0],
+        [5, 0],
+      ],
+    },
+  );
+  // K Barrandovu (1000171) follows the second tram span across the valley.
+  deck(
+    [
+      [-4741, -2558, 236.82],
+      [-4771, -2574.2, 239],
+      [-4803, -2589.9, 241.05],
+      [-4835, -2604, 243.2],
+      [-4867, -2616.7, 245.3],
+      [-4899, -2627.9, 247.36],
+      [-4932, -2637.8, 249.46],
+      [-4965, -2645.95, 251.5],
+      [-4998, -2652.65, 253.55],
+      [-5025, -2657.3, 255.06],
+    ],
+    12,
+    4,
+    {
+      depth: 1.75,
+      piers: [
+        [1, 0],
+        [2, 0],
+        [3, 0],
+        [4, 0],
+        [5, 0],
+        [6, 0],
+        [7, 0],
+        [8, 0],
+      ],
+      bottom: -43,
+    },
+  );
+  // Na Zlíchově carries the parallel tramway across the main railway.
+  deck(
+    [
+      [-4026.8, -1084.74, 203.65],
+      [-4030.1, -1088.64, 203.78],
+      [-4059.9, -1123.8, 204.39],
+      [-4065.4, -1129.4, 204.43],
+    ],
+    8.6,
+    2,
+    { tram: true, depth: 0.77 },
+  );
+  // Keep the planted verge off the curve connecting the two Zlíchov bridges.
+  for (let z = 1132; z <= 1180; z += 3) clearance.push([-4129, 208, z]);
+  return clearance;
 }

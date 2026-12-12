@@ -1,6 +1,6 @@
 import { miniature } from "./miniature.js";
 import { barrandov, tramClearance } from "./tram.js";
-import { upperViaduct, jinonice } from "./crossings.js";
+import { upperViaduct, roadBridges } from "./crossings.js";
 import { streets } from "./streets.js";
 import { passengers } from "./passengers.js";
 import { vltava } from "./water.js";
@@ -278,9 +278,10 @@ function put(g, p, size, c, q) {
 const extra = new Float32Array(grove);
 for (let i = 0; i < extra.length; i += 5) trees.push(extra.subarray(i, i + 5));
 // Protect the clearances of all sidings, including the line below each bridge.
+const bridgeClearance = roadBridges(beam, mesh);
 const railCells = new Map();
 const cellKey = (x, z) => Math.floor(x / 12) * 10000 + Math.floor(z / 12);
-for (const line of [...rails, ...tramClearance])
+for (const line of [...rails, ...tramClearance, bridgeClearance])
   for (const p of line) {
     const key = cellKey(p[0], p[2]);
     if (!railCells.has(key)) railCells.set(key, []);
@@ -391,7 +392,6 @@ for (let s = -120; s < 8040; s += 4) {
   }
 }
 upperViaduct(pos, mesh);
-jinonice(beam, mesh);
 barrandov(beam, mesh, elevation);
 function sign(label, s, x) {
   const c = document.createElement("canvas");
@@ -701,6 +701,14 @@ canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
 canvas.ondblclick = resetLook;
 canvas.onwheel = (e) =>
   (zoom = T.MathUtils.clamp(zoom * Math.exp(e.deltaY * 0.001), 0.5, 2.3));
+const lowBridges = [
+  [5380, 5510],
+  [5960, 6060],
+  [7688, 7704],
+  [8698, 8714],
+  [10620, 10640],
+  [12488, 12548],
+];
 function frame(s) {
   const d = s + prefix;
   const inBore = d > 408 && d < 1695;
@@ -747,6 +755,14 @@ function frame(s) {
         -3.6 + 9.2 * T.MathUtils.smoothstep(d, 2050, 2350),
         11.3,
       );
+    // Keep the chase camera and its sightline below each low overpass.
+    for (const [start, finish] of lowBridges) {
+      if (d < start - 65 || d > finish + 110) continue;
+      const under =
+        T.MathUtils.smoothstep(d, start - 65, start - 12) *
+        (1 - T.MathUtils.smoothstep(d, finish + 48, finish + 110));
+      eye.lerp(pos(s - 35, 1.3, 4.95), under);
+    }
     // Rise above the steelwork for a view across the river.
     const fly =
       T.MathUtils.smoothstep(d, 3290, 3600) *

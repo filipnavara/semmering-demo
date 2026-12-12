@@ -289,3 +289,15 @@ def grade(grid, base, tracks, route, z):
                     7.25 / step
                 ) ** 2
                 np.minimum.at(grid, (y[inside], x[inside]), p[inside, 2] + 0.025)
+
+
+def under_flyover(grid, base):
+    """Remove remnants of the elevated Dobříšská surface in the yard below."""
+    rows, cols = np.indices(grid.shape, sparse=True)
+    x = base[0] + cols * (250 / 62)
+    south = -base[1] - rows * (250 / 62)
+    axis = np.interp(south, [510, 572, 630, 680], [-4174, -4159, -4150, -4144])
+    distance = np.maximum(0, abs(x - axis) - 11)
+    end = np.maximum(0, np.maximum(535 - south, south - 645))
+    limit = 196.2 + np.clip(south - 510, 0, 180) * 0.005 + distance * 1.6 + end * 0.46
+    np.minimum(grid, limit, out=grid)

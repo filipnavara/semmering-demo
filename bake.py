@@ -425,6 +425,7 @@ mask = (along > -19) & (along < 44) & (abs(across) < 12)
 grid[iy[mask], ix[mask]] = np.minimum(
     grid[iy[mask], ix[mask]], 298.39 - 0.066 * along[mask] - 0.55
 )
+yard.under_flyover(grid, base)
 # Cluster low plants along the visible grass verges. Avoid tracks,
 # street paving and the elevated structures.
 rng = np.random.default_rng(128)
