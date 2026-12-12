@@ -118,7 +118,7 @@ export function upperViaduct(pos, mesh) {
   return mesh(g, mat);
 }
 
-export function roadBridges(beam, mesh) {
+export function roadBridges(beam, mesh, lamps = []) {
   const clearance = [];
   const asphalt = 0x5b5e61,
     concrete = 0xaea99d,
@@ -265,6 +265,7 @@ export function roadBridges(beam, mesh) {
             [ends[1], -1],
           ]) {
         const x = f * (width - 0.53);
+        lamps.push([at(i, x * 0.65, 7.36), at(i, x * 0.65, 0.08), 7]);
         beam(at(i, x), at(i, x, 7.5), 0.17, 0.17, iron);
         beam(at(i, x, 7.5), at(i, x * 0.65, 7.5), 0.25, 0.2, concrete);
       }

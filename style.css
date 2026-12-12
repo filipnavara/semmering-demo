@@ -292,3 +292,44 @@ a {
     transform: translateX(-74%);
   }
 }
+
+body.night #panel,
+body.night dialog {
+  background: #101b2af5;
+  color: #eef4fa;
+  box-shadow:
+    inset 0 0 0 1px #bdd6ff26,
+    0 10px 38px #0007;
+}
+body.night #line,
+body.night .divider {
+  background: #475769;
+}
+body.night .station {
+  background: #101b2a;
+}
+body.night #progress {
+  background: #ff6554;
+}
+body.night button:hover:not(#play) {
+  background: #adcfff25;
+}
+body.night nav button {
+  background: #1b2c45c9;
+}
+body.night #night {
+  color: #ffd593;
+  background: #394256;
+}
+@media (max-width: 390px) {
+  .brand {
+    font-size: 9px;
+    gap: 6px;
+    letter-spacing: 1.2px;
+  }
+  nav button {
+    min-width: 31px;
+    width: 31px;
+    padding: 4px;
+  }
+}

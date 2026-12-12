@@ -11,6 +11,7 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 - Space toggles playback. The speed button cycles through 1×, 2×, 3× and 6×.
 - C cycles through Chase, Cab, Aerial and Scenic. Drag to turn, scroll to zoom, double-click to reset the view.
 - Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha-Smíchov and Praha-Žvahov. The camera switches to Cab for the tunnel and returns to your selected view on exit.
+- Use the moon button or press **N** to switch between daylight and night at any point in the ride.
 - Sound is synthesized and initially muted.
 
 ## Views along the route

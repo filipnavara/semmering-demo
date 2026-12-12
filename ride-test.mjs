@@ -15,11 +15,19 @@ try {
   });
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(new URL("./Semmering.html", import.meta.url).href);
+  await page.click("#night");
+  assert.equal(await page.getAttribute("#night", "aria-pressed"), "true");
   await page.click("#speed");
   await page.click("#play");
   await page.click("#sound");
   await page.keyboard.press("Space");
   assert.equal(await page.textContent("#play"), "Play");
+  const paused = await page.inputValue("#seek");
+  await page.keyboard.press("n");
+  assert.equal(await page.getAttribute("#night", "aria-pressed"), "false");
+  assert.equal(await page.inputValue("#seek"), paused);
+  await page.click("#night");
+
   await page.keyboard.press("Space");
   for (const name of ["Cab", "Aerial", "Scenic", "Chase"]) {
     await page.keyboard.press("c");
@@ -39,6 +47,7 @@ try {
       target,
       { timeout: 100000 },
     );
+    if (target === 4654) await page.keyboard.press("n");
     console.log(await page.textContent("#caption"));
     if ([4654, 9224].includes(target)) {
       await page.waitForTimeout(500);

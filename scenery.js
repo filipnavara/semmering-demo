@@ -1,3 +1,4 @@
+import { night } from "./night.js";
 import * as T from "three";
 
 // Neighbouring wall triangles share a projection and a single eaves line.
@@ -94,6 +95,7 @@ export function cityMaterial(facade, plaster) {
     flatShading: true,
   });
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.night = night;
     shader.uniforms.facade = { value: facade };
     shader.uniforms.stucco = { value: plaster };
     const shared = "varying vec3 vBay; varying vec3 local;\n";
@@ -106,11 +108,12 @@ export function cityMaterial(facade, plaster) {
       );
     shader.fragmentShader =
       shared +
-      "uniform sampler2D facade,stucco;\n" +
+      "uniform float night;uniform sampler2D facade,stucco;\n" +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
     vec3 n=normalize(cross(dFdx(local),dFdy(local)));
+    vec3 windows=vec3(0.);
     if(vBay.z>.5 && vBay.y>=0. && abs(n.y)<.03){
       float sheet=floor(vBay.z+.5)-1.;
       float col=mod(floor(vBay.x)+2.*sheet,3.);
@@ -121,6 +124,8 @@ export function cityMaterial(facade, plaster) {
       diffuseColor.rgb=tile*tint*1.14;
       float pane=1.-smoothstep(.035,.18,dot(tile,vec3(.3,.55,.15)));
       float room=fract(sin(dot(floor(vBay.xy),vec2(67.3,17.4))+sheet)*1345.13);
+      float lit=smoothstep(.57,.61,room);
+      windows=night*lit*pane*pane*mix(vec3(.32,.13,.033),vec3(.95,.63,.3),fract(room*132.));
       float sky=clamp(reflect(normalize(local-cameraPosition),n).y*1.8+.28,0.,1.);
       diffuseColor.rgb+=pane*(vec3(.04,.081,.13)*sky+vec3(.24,.116,.032)*smoothstep(.95,.99,room));
       float sill=fract(vBay.y);
@@ -134,6 +139,10 @@ export function cityMaterial(facade, plaster) {
       diffuseColor.rgb*=.8+.35*texture2D(stucco,local.xz*.19).r;
     }`,
       );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "outgoingLight+=windows;\n#include <opaque_fragment>",
+    );
   };
   return mat;
 }

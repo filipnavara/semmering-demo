@@ -41,7 +41,7 @@ export function riverSections(P, rails) {
   return sections;
 }
 
-export function riverBridge(P, rails, beam, mesh, iron) {
+export function riverBridge(P, rails, beam, mesh, iron, lamps = []) {
   const sections = riverSections(P, rails);
   const faces = [];
   function quad(a, b, c, d) {
@@ -68,6 +68,8 @@ export function riverBridge(P, rails, beam, mesh, iron) {
     ]) {
       const x = section[edge] + sign * 0.26;
       beam(P(d, x, 0), P(d, x, 1.05), 0.1, 0.1, iron);
+      if (d >= 3650 && d <= 3960 && d % 20 === 0)
+        lamps.push([P(d, x, 1.14), P(d, x, 0.18), 0.4]);
       const next = sections[(d - 3400) / 5 + 1];
       if (!next) continue;
       const X = next[edge] + sign * 0.26;

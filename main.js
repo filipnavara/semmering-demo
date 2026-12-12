@@ -1,3 +1,4 @@
+import { night, nightLighting } from "./night.js";
 import { zlichov } from "./zlichov.js";
 import { omitOperaShell, stateOpera } from "./opera.js";
 import { miniature } from "./miniature.js";
@@ -64,9 +65,10 @@ const sky = mesh(
   new T.SphereGeometry(2200, 40, 30),
   new T.ShaderMaterial({
     side: T.BackSide,
+    uniforms: { night },
     vertexShader:
       "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `varying vec3 dir;
+    fragmentShader: `uniform float night; varying vec3 dir;
  float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  float noise(vec2 p){
   vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -80,6 +82,14 @@ const sky = mesh(
  p+=.28*vec2(noise(p*3.),noise(p*2.3));
  float bank=noise(p)*.47+noise(p*2.15)*.24+noise(p*4.6)*.14+noise(p*9.8)*.08+noise(p*20.)*.045+noise(p*40.)*.025;
  col=mix(col,mix(vec3(.59,.66,.74),vec3(1.,.98,.94),smoothstep(.5,.71,bank)),smoothstep(.49,.65,bank)*.85*smoothstep(.01,.13,h));
+ if(night>.5){
+   vec3 dusk=mix(vec3(.085,.112,.206),vec3(.004,.012,.048),smoothstep(0.,.52,h));
+   vec2 st=v.xz/(1.+h)*365.;
+   float stars=step(.994,hash(floor(st)))*(1.-smoothstep(.04,.44,length(fract(st)-.5)));
+   float moon=length(v-normalize(vec3(-.69,.34,.64)));
+   col=dusk+vec3(.016,.021,.036)*smoothstep(.47,.65,bank)
+        +vec3(.75,.85,1.)*(stars*smoothstep(.03,.24,h)+.14*exp(-moon*13.)+.9*(1.-smoothstep(.022,.023,moon)));
+ }
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`,
@@ -282,7 +292,10 @@ function put(g, p, size, c, q) {
 const extra = new Float32Array(grove);
 for (let i = 0; i < extra.length; i += 5) trees.push(extra.subarray(i, i + 5));
 // Protect the clearances of all sidings, including the line below each bridge.
-const bridgeClearance = roadBridges(beam, mesh).concat(zlichov(beam, mesh));
+const lamps = [];
+const bridgeClearance = roadBridges(beam, mesh, lamps).concat(
+  zlichov(beam, mesh),
+);
 const railCells = new Map();
 const cellKey = (x, z) => Math.floor(x / 12) * 10000 + Math.floor(z / 12);
 for (const line of [...rails, ...tramClearance, bridgeClearance])
@@ -361,6 +374,7 @@ function strip(s, t, x, y, width, height, color) {
 }
 const trackLines = rails.map((line) => line.map((p) => new V(...p)));
 const { headlight } = buildApproach({
+  lamps,
   scene,
   station: fantova.scene,
   street,
@@ -419,6 +433,9 @@ function sign(label, s, x) {
   for (const t of [s - 2, s + 2])
     beam(pos(t, x, 0.6), pos(t, x, 3.45), 0.09, 0.09, 0x293d53);
 }
+for (let d = -98; d <= 110; d += 13)
+  for (const x of [-13, 7.15, 25.9])
+    lamps.push([pos(d - prefix, x, 8.29), pos(d - prefix, x, 0.96), 9]);
 for (const [stop, name] of [
   [0, "Praha-Smíchov"],
   [4570, "Praha-Žvahov"],
@@ -430,6 +447,7 @@ for (const [stop, name] of [
       strip(s, s + 4, 4 * f, 0.26, 4.4, 1.22, 0xcac0ad);
       strip(s, s + 4, 2.25 * f, 0.88, 0.17, 0.025, 0xffcf48);
       if (s % 20 === 0 || s === stop - len) {
+        lamps.push([pos(s, 4 * f, 5.49), pos(s, 4 * f, 0.93), 5]);
         beam(pos(s, 5 * f, 0.8), pos(s, 5 * f, 5.7), 0.18, 0.18, 0x43555a);
         beam(pos(s, 5 * f, 5.64), pos(s, 3 * f, 5.64), 0.25, 0.17, 0xe8e5ce);
       }
@@ -448,6 +466,7 @@ for (const x of [-7.15, -26.35]) {
 }
 for (let s = -68; s < 100; s += 12) {
   const x = -26.35;
+  lamps.push([pos(s, x + 2, 4.96), pos(s, x + 2, 0.92), 6]);
   beam(pos(s, x, 0.8), pos(s, x, 5.25), 0.26, 0.24, 0x40525c);
   beam(pos(s, x - 4, 5.13), pos(s, x + 4, 5.13), 0.19, 0.25, 0x40525c);
   strip(s, s + 12, x, 5.4, 8.4, 0.28, 0x858f90);
@@ -553,6 +572,7 @@ for (const [start, x] of [
   }
 }
 const cars = [railcar(scene, mesh, true), railcar(scene, mesh, false)];
+const lightScene = nightLighting(scene, cars, lamps);
 function train(s, darkness) {
   cars.forEach((car, i) => {
     const t = s - i * 14.23;
@@ -560,11 +580,28 @@ function train(s, darkness) {
       front = at(t + 4.25);
     car.position.copy(rear).lerp(front, 0.5).y += 0.46;
     car.lookAt(car.position.clone().add(front.sub(rear)));
-    car.userData.light.value = 1 - darkness;
+    car.userData.light.value = (1 - night.value) * (1 - darkness);
   });
 }
 const icon = (d, fill = "none") =>
   `<svg viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+function setNight(enabled) {
+  night.value = enabled ? 1 : 0;
+  document.body.classList.toggle("night", enabled);
+  const button = $("night");
+  button.setAttribute("aria-pressed", String(enabled));
+  button.title = enabled ? "Switch to day (N)" : "Switch to night (N)";
+  button.innerHTML = icon(
+    enabled
+      ? "M12 7a5 5 0 1 0 .01 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+      : "M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z",
+  );
+  sun.color.setHex(enabled ? 0x9dbfff : 0xffe6c6);
+  ambient.color.setHex(enabled ? 0xa9c5ff : 0xf6f1ee);
+  ambient.groundColor.setHex(enabled ? 0x54628b : 0xc8ad96);
+}
+setNight(false);
+$("night").onclick = () => setNight(!night.value);
 $("reset").innerHTML = icon("M3 11a9 9 0 1 1 2 7M3 4v7h7");
 $("full").innerHTML = icon("M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6");
 $("info").innerHTML = icon("M12 3a9 9 0 1 0 .01 0M11 11h1v5h1M12 8h.01");
@@ -684,6 +721,8 @@ window.onkeydown = (e) => {
     e.preventDefault();
     $("play").click();
   }
+  if (e.code === "KeyN" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey)
+    $("night").click();
   if (e.code === "KeyC") $("camera").click();
   if (e.key.startsWith("Arrow")) {
     e.preventDefault();
@@ -723,12 +762,19 @@ function frame(s) {
   const darkness =
     T.MathUtils.smoothstep(d, 465, 516) *
     (1 - T.MathUtils.smoothstep(d, 1580, 1642));
-  ambient.intensity = 1.42 - 1.27 * darkness;
-  sun.intensity = 3.35 * (1 - darkness);
+  ambient.intensity = T.MathUtils.lerp(
+    night.value ? 0.61 : 1.42,
+    0.15,
+    darkness,
+  );
+  sun.intensity = (night.value ? 0.69 : 3.35) * (1 - darkness);
   headlight.position.copy(pos(s + 14, 0, 3.8));
-  headlight.intensity = 49 * darkness;
-  scene.fog.color.setHex(0xd9d3c7).lerp(new T.Color(0x18161b), darkness);
-  scene.fog.density = 0.00115 + 0.006 * darkness;
+  lightScene(s, pos, darkness);
+  headlight.intensity = 49 * darkness + night.value * 18 * (1 - darkness);
+  scene.fog.color
+    .setHex(night.value ? 0x1d2c50 : 0xd9d3c7)
+    .lerp(new T.Color(0x18161b), darkness);
+  scene.fog.density = (night.value ? 0.00165 : 0.00115) + 0.006 * darkness;
 
   train(s, darkness);
   let target = pos(s - 4, 0, 2.3),
@@ -858,6 +904,7 @@ function tick(now) {
     );
   }
   const key = [
+    night.value,
     preview,
     distance,
     mode,

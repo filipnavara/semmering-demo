@@ -1,3 +1,4 @@
+import { night } from "./night.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
@@ -12,6 +13,7 @@ export function vltava(scene, grit) {
       uniforms: {
         ...base.uniforms,
         grain: { value: null },
+        night,
         seconds: { value: 0 },
       },
       vertexShader:
@@ -24,7 +26,7 @@ export function vltava(scene, grit) {
     varying vec3 world;
     varying vec4 vUv;
     uniform sampler2D tDiffuse,grain;
-    uniform float seconds;
+    uniform float seconds,night;
     float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -47,11 +49,13 @@ export function vltava(scene, grit) {
       vec3 H=normalize(V+normalize(vec3(-137.,114.,94.)));
       col+=vec3(1.,.79,.52)*pow(max(dot(H,N),0.),510.)*1.38;
       col=mix(col,vec3(.66,.75,.81),smoothstep(80.,820.,distance(world,cameraPosition))*.65);
+      if(night>.5)col=mix(vec3(.009,.021,.049),reflection,.35+.6*fresnel)+vec3(.04,.065,.09)*slope.x;
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`,
     },
   });
+  surface.material.uniforms.night = night;
   surface.material.uniforms.grain.value = grit;
   surface.rotation.x = -Math.PI / 2;
   surface.position.set(-3740, 187.39, -850);

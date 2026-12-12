@@ -4,6 +4,7 @@ import * as T from "three";
 
 // Distances here run from the centre of the departure platform.
 export function buildApproach({
+  lamps,
   scene,
   station,
   rails,
@@ -198,6 +199,6 @@ export function buildApproach({
   }
   const headlight = new T.PointLight(0xffe0b0, 0, 48, 1.48);
   scene.add(headlight);
-  riverBridge(P, rails, beam, mesh, iron);
+  riverBridge(P, rails, beam, mesh, iron, lamps);
   return { headlight };
 }
