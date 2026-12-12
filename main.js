@@ -1,3 +1,4 @@
+import { miniature } from "./miniature.js";
 import { barrandov, tramClearance } from "./tram.js";
 import { upperViaduct, jinonice } from "./crossings.js";
 import { streets } from "./streets.js";
@@ -21,7 +22,8 @@ const $ = (id) => document.getElementById(id),
   up = new V(0, 1, 0);
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(51, 1, 0.15, 2600);
-const renderer = new T.WebGLRenderer({ canvas: $("view"), antialias: true });
+const renderer = new T.WebGLRenderer({ canvas: $("view"), antialias: false });
+const photograph = miniature(renderer, cam);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 function resize() {
@@ -32,8 +34,8 @@ function resize() {
 }
 resize();
 window.onresize = resize;
-scene.fog = new T.FogExp2(0xd3e0e5, 0.00152);
-const sun = new T.DirectionalLight(0xffe6be, 3.35);
+scene.fog = new T.FogExp2(0xd9d3c7, 0.00115);
+const sun = new T.DirectionalLight(0xffe6c6, 3.35);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
   left: -88,
@@ -47,7 +49,7 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.045;
 sun.shadow.radius = 2.6;
 sun.shadow.bias = -0.00015;
-const ambient = new T.HemisphereLight(0xd3e6ff, 0xcbb397, 1.62);
+const ambient = new T.HemisphereLight(0xf6f1ee, 0xc8ad96, 1.62);
 scene.add(sun, sun.target, ambient);
 function mesh(geo, mat, parent = scene, shadow = true) {
   const m = new T.Mesh(geo, mat);
@@ -69,7 +71,7 @@ const sky = mesh(
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
  }
  void main(){vec3 v=normalize(dir);float h=max(v.y,0.);
- vec3 col=mix(vec3(.67,.78,.85),vec3(.082,.295,.615),smoothstep(0.,.39,pow(h,.70)));
+ vec3 col=mix(vec3(.78,.745,.68),vec3(.22,.41,.58),smoothstep(0.,.39,pow(h,.70)));
  float sun=max(dot(v,normalize(vec3(-137.,114.,94.))),0.);
  col+=vec3(.66,.4,.21)*pow(sun,12.)+vec3(1.,.91,.73)*(pow(sun,280.)*.84+pow(sun,12000.)*3.);
  vec2 p=v.xz*1.72/(.07+h);
@@ -317,7 +319,7 @@ occlusion.flipY = false;
 streets(roads, mesh, plaster, occlusion, base);
 shadeTerrain(land, trees, base, plaster, occlusion);
 const palette = [
-  0x658842, 0x829e4a, 0x5f884f, 0x99a84e, 0x52733b, 0x739340, 0x9bad59,
+  0x67733c, 0x7d8848, 0x526540, 0x88924e, 0x485635, 0x788345, 0x969650,
 ];
 for (const [x, y, z, H, R] of trees) {
   const r = Math.min(H * 0.46, R);
@@ -709,12 +711,12 @@ function frame(s) {
   const darkness =
     T.MathUtils.smoothstep(d, 465, 516) *
     (1 - T.MathUtils.smoothstep(d, 1580, 1642));
-  ambient.intensity = 1.62 - 1.47 * darkness;
+  ambient.intensity = 1.42 - 1.27 * darkness;
   sun.intensity = 3.35 * (1 - darkness);
   headlight.position.copy(pos(s + 14, 0, 3.8));
   headlight.intensity = 49 * darkness;
-  scene.fog.color.setHex(0xd3e0e5).lerp(new T.Color(0x18161b), darkness);
-  scene.fog.density = 0.00152 + 0.006 * darkness;
+  scene.fog.color.setHex(0xd9d3c7).lerp(new T.Color(0x18161b), darkness);
+  scene.fog.density = 0.00115 + 0.006 * darkness;
 
   train(s, darkness);
   let target = pos(s - 4, 0, 2.3),
@@ -728,7 +730,7 @@ function frame(s) {
     eye = pos(s + 7, 0, 3.12);
     target = pos(s + 42, 0, 2.4);
   } else if (mode === 2) {
-    eye = pos(s - 67, 44, 84);
+    eye = pos(s - 83, 59, 107);
     target = pos(s + 24);
   } else if (mode === 3) {
     eye = pos(s + 24, 30, 14);
@@ -766,7 +768,7 @@ function frame(s) {
   delta.setFromSpherical(sph);
   if (cab) target.copy(eye).add(delta);
   else eye.copy(target).add(delta);
-  cam.fov = cab ? Math.min(95, 65 * zoom) : preview ? 43 : 53;
+  cam.fov = cab ? Math.min(95, 65 * zoom) : preview ? 41 : mode === 2 ? 43 : 53;
   cam.updateProjectionMatrix();
   cam.position.copy(eye);
   cam.lookAt(target);
@@ -774,7 +776,11 @@ function frame(s) {
   sun.target.position.copy(at(s));
   sun.position.copy(at(s)).add(new V(-137, 114, 94));
   water(d, performance.now() / 1000);
-  renderer.render(scene, cam);
+  photograph(
+    scene,
+    cab ? target : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4),
+    cab ? 0 : preview ? 0.008 : mode === 2 ? 0.009 : 0.0055,
+  );
 }
 let previous = performance.now(),
   lastFrame;

@@ -189,6 +189,24 @@ export function crown(random) {
   return g;
 }
 
+// Tileable granules at several scales, like foam scatter on a painted base.
+function scatter() {
+  const n = 512,
+    bytes = new Uint8Array(n * n);
+  let seed = 127;
+  for (let i = 0; i < bytes.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    bytes[i] = seed >>> 24;
+  }
+  const tex = new T.DataTexture(bytes, n, n, T.RedFormat);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = T.LinearMipmapLinearFilter;
+  tex.magFilter = T.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function shadeTerrain(land, trees, base, plaster, occlusion) {
   const c = document.createElement("canvas");
   c.width = 3875;
@@ -226,11 +244,12 @@ export function shadeTerrain(land, trees, base, plaster, occlusion) {
   const ao = new T.CanvasTexture(c);
   ao.flipY = false;
   land.onBeforeCompile = (shader) => {
+    shader.uniforms.scatter = { value: scatter() };
     shader.uniforms.cityShadow = { value: occlusion };
     shader.uniforms.understory = { value: ao };
     shader.uniforms.grit = { value: plaster };
     shader.fragmentShader =
-      "uniform sampler2D understory,grit,cityShadow;\n" +
+      "uniform sampler2D understory,grit,cityShadow,scatter;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -239,11 +258,14 @@ export function shadeTerrain(land, trees, base, plaster, occlusion) {
     float city=texture2D(cityShadow,vMapUv).r;
     shade*=1.-city*mix(.56,1.42,smoothstep(55.,136.,length(vViewPosition)));
     float green=smoothstep(.01,.08,diffuseColor.g-diffuseColor.r);
-    vec3 field=vec3(.62,.85,.85);
-    float noise=texture2D(grit,p*.32).r+texture2D(grit,p*.037).g;
-    float clumps=texture2D(grit,p*.107).r;
-    float fine=texture2D(grit,p*1.33).g;
-    field*=mix(vec3(.58,.68,.77),vec3(1.34,1.16,.85),smoothstep(.25,.68,clumps))*(.67+.72*fine);
+    float broad=texture2D(scatter,p/6700.).r;
+    float moss=texture2D(scatter,p/1750.).r;
+    float tufts=texture2D(scatter,p/340.).r;
+    float flecks=texture2D(scatter,p/94.).r;
+    float dry=smoothstep(.27,.75,broad*.46+moss*.28+tufts*.17+flecks*.09);
+    vec3 field=mix(vec3(.48,.54,.42),vec3(1.28,.86,.61),dry);
+    field*=.61+.28*tufts+.5*flecks;
+    float noise=.55*texture2D(grit,p*.32).r+.45*texture2D(grit,p*.037).g+.6*flecks+.4*tufts;
     float water=smoothstep(.12,.22,diffuseColor.b-diffuseColor.r);
     diffuseColor.rgb*=mix(vec3(.94),field,green)*(.6+.42*noise)*shade;
     if(water>0.){
