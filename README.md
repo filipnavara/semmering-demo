@@ -13,6 +13,11 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 - Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha-Smíchov and Praha-Žvahov. The camera switches to Cab for the tunnel and returns to your selected view on exit.
 - Sound is synthesized and initially muted.
 
+## Views along the route
+
+- At 0.30–0.35 km, Scenic view frames the State Opera and the departing train. The model uses the IPR building dimensions with simplified sculpture and architectural details based on [the front elevation](https://www.brouzdak.cz/pamatky/historicke-objekty/statni-opera-praha) and [a side view](https://www.sedesatka.cz/obrazek/5f2be2043d3ca/statni-opera-praha---zdroj-ctk%2C-kamaryt-michal_590x394.jpeg).
+- At 5.91 km, turn the Aerial camera toward Dobříšská to see the [Zlíchov road tunnel](https://commons.wikimedia.org/wiki/Category:Zl%C3%ADchovsk%C3%BD_tunel). The model includes both ends, short recessed linings and the slip road above the south end. The underground roadway is omitted.
+
 ## Development
 
 Use Node.js 22.12+ and npm. Run `npm ci`, then `npm run dev`. Use `npm run build` for a web build in dist/ or `npm run standalone` to recreate Semmering.html. The single-file build embeds the same data as the web build. Serve the web build with the .bin files intact, without treating them as HTTP gzip-encoded responses.

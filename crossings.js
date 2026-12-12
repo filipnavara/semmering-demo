@@ -456,5 +456,21 @@ export function roadBridges(beam, mesh) {
   );
   // Keep the planted verge off the curve connecting the two Zlíchov bridges.
   for (let z = 1132; z <= 1180; z += 3) clearance.push([-4129, 208, z]);
+  // The Strakonická slip road crosses both carriageways at the south portal.
+  deck(
+    [
+      [-3995, -1219.4, 194.65],
+      [-3999.85, -1226.66, 194.87],
+      [-4005.82, -1236.24, 195.08],
+      [-4009.49, -1243.03, 195.18],
+      [-4012.23, -1250.61, 195.25],
+      [-4013.87, -1257.94, 195.34],
+      [-4014.82, -1265.27, 195.44],
+      [-4015, -1274, 195.55],
+    ],
+    4.86,
+    2,
+    { depth: 0.65, ends: [1, 6] },
+  );
   return clearance;
 }

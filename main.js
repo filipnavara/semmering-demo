@@ -1,3 +1,5 @@
+import { zlichov } from "./zlichov.js";
+import { omitOperaShell, stateOpera } from "./opera.js";
 import { miniature } from "./miniature.js";
 import { barrandov, tramClearance } from "./tram.js";
 import { upperViaduct, roadBridges } from "./crossings.js";
@@ -246,8 +248,10 @@ for (const [x, y, n] of chunks) {
     "bay",
     new T.BufferAttribute(facadeCoordinates(xyz, elevation), 3),
   );
+  omitOperaShell(g);
   mesh(g, buildings);
 }
+stateOpera(scene);
 let seed = 881;
 function rand() {
   seed = (seed * 16807) % 2147483647;
@@ -278,7 +282,7 @@ function put(g, p, size, c, q) {
 const extra = new Float32Array(grove);
 for (let i = 0; i < extra.length; i += 5) trees.push(extra.subarray(i, i + 5));
 // Protect the clearances of all sidings, including the line below each bridge.
-const bridgeClearance = roadBridges(beam, mesh);
+const bridgeClearance = roadBridges(beam, mesh).concat(zlichov(beam, mesh));
 const railCells = new Map();
 const cellKey = (x, z) => Math.floor(x / 12) * 10000 + Math.floor(z / 12);
 for (const line of [...rails, ...tramClearance, bridgeClearance])
@@ -775,6 +779,16 @@ function frame(s) {
       floor += elevation(pos(s + 24 + i, 30)) / 13;
     eye.y = Math.max(eye.y, floor + 12);
   }
+  // Frame the State Opera and the departing train together above Wilsonova.
+  const operaView =
+    !preview && mode === 3 ? T.MathUtils.smoothstep(d, 155, 275) : 0;
+  if (operaView) {
+    eye.lerp(
+      new V(-2445, 272 + 97 * T.MathUtils.smoothstep(d, 270, 408), -2415),
+      operaView,
+    );
+    target.lerp(new V(-2340, 220, -2327), 0.68 * operaView);
+  }
   const cab = !preview && (mode === 1 || inBore);
   const delta = cab ? target.clone().sub(eye) : eye.clone().sub(target);
   const sph = new T.Spherical().setFromVector3(delta);
@@ -789,13 +803,21 @@ function frame(s) {
   cam.position.copy(eye);
   cam.lookAt(target);
   sky.position.copy(eye);
-  sun.target.position.copy(at(s));
-  sun.position.copy(at(s)).add(new V(-137, 114, 94));
+  sun.target.position.copy(at(s)).lerp(target, operaView);
+  sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
   water(d, performance.now() / 1000);
   photograph(
     scene,
     cab ? target : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4),
-    cab ? 0 : preview ? 0.008 : mode === 2 ? 0.009 : 0.0055,
+    cab
+      ? 0
+      : operaView
+        ? 0.0055 - 0.0049 * operaView
+        : preview
+          ? 0.008
+          : mode === 2
+            ? 0.009
+            : 0.0055,
   );
 }
 let previous = performance.now(),

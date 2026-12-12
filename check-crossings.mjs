@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { upperViaduct, roadBridges } from "./crossings.js";
+import { zlichov } from "./zlichov.js";
 import { facadeCoordinates } from "./scenery.js";
 const w = JSON.parse(gunzipSync(readFileSync("public/world.bin")));
 const V = T.Vector3,
@@ -40,6 +41,7 @@ function beam(a, b, width, height) {
 }
 upperViaduct(pos, mesh);
 roadBridges(beam, mesh);
+zlichov(beam, mesh);
 const railLines = w.rails.map((l) => l.map((p) => new V(...p)));
 const ray = new T.Raycaster();
 function check(name, center, radius, tracks) {
@@ -116,3 +118,17 @@ assert(uv[2] > 0 && uv[7] === 0 && (uv[26] === 0 || uv[25] < 0));
 assert(
   facadeCoordinates([0, 2, 0, 6, 2, 0, 3, 5, 0], () => 0).every((v) => v === 0),
 );
+
+// The south portal roofs taper below the adjacent main line.
+for (const line of railLines)
+  for (const p of line) {
+    if (Math.hypot(p.x + 4030, p.z - 1214) > 30) continue;
+    for (const direction of [up, new V(0, -1, 0)]) {
+      ray.set(p.clone().addScaledVector(up, 0.452), direction);
+      const hit = ray.intersectObjects(structures, false)[0];
+      assert(
+        !hit || hit.distance > (direction === up ? 5.5 : 0.25),
+        "Zlíchov portal obstructs railway",
+      );
+    }
+  }
