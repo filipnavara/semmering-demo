@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Prague Semmering · S65</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <header>
+      <div class="brand"><b>S65</b> PRAGUE &nbsp; / &nbsp; CZECHIA</div>
+      <h1>Prague Semmering</h1>
+    </header>
+    <nav>
+      <button
+        id="info"
+        title="About the ride"
+        aria-label="About the ride"
+      ></button
+      ><button
+        id="sound"
+        title="Toggle sound"
+        aria-label="Toggle sound"
+      ></button
+      ><button id="full" title="Fullscreen" aria-label="Fullscreen"></button>
+    </nav>
+    <div id="load">Building the railway…</div>
+    <footer hidden>
+      <div id="caption"><span id="place"></span><span id="stats"></span></div>
+      <div id="panel">
+        <div id="controls">
+          <button id="play"></button
+          ><button
+            id="reset"
+            title="Return to Praha hlavní nádraží"
+            aria-label="Return to Praha hlavní nádraží"
+          ></button>
+          <div class="gap"></div>
+          <button id="speed" title="Change playback rate">3×</button>
+          <div class="divider"></div>
+          <button id="camera" title="Change camera (C)"></button>
+        </div>
+        <div id="line">
+          <div id="progress"></div>
+          <div class="station" style="left: 0%">
+            <button title="Praha hlavní nádraží">Praha hl. n.</button>
+          </div>
+          <div class="station"><button>Smíchov</button></div>
+          <div class="station">
+            <button>Žvahov</button>
+          </div>
+          <div class="station" style="left: 100%">
+            <button>Praha-Jinonice</button>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="12570"
+            value="0"
+            id="seek"
+            aria-label="Distance from Praha hlavní nádraží in metres"
+          />
+        </div>
+      </div>
+    </footer>
+    <dialog>
+      <button id="close" aria-label="Close">×</button>
+      <h2>Prague Semmering</h2>
+      <p>
+        Travel from Praha hlavní nádraží through the Vinohrady tunnel and across
+        the Vltava to Praha-Smíchov. Continue on the S65 over both Hlubočepy
+        viaducts, through Žvahov and on to Praha-Jinonice.
+      </p>
+      <p>
+        Drag to look around. Scroll to zoom. Use Space to play or pause, C to
+        switch cameras and the arrow keys to jump 100 m. Select a station to go
+        there. The view switches to the cab through the tunnel.
+      </p>
+      <p>
+        This stylized reconstruction uses a PID route shape and an estimated
+        rail profile. The railcar, stations, vegetation, bridge details and
+        running times are illustrative.
+      </p>
+      <small
+        >Fantova budova © Streets of Prague, Lynx1211 and ŠJů,
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/"
+          >CC BY-SA 4.0</a
+        >. Vyšehrad basilica and atlas CC BY-SA 4.0, with photographic details
+        by Ludek. City tiles, passengers and lower viaduct from
+        <a href="https://github.com/jonasjancarik/streets-of-prague"
+          >Streets of Prague</a
+        >
+        (AGPL-3.0). Datový podklad © IPR Praha, CC BY. ©
+        <a href="https://www.openstreetmap.org/copyright"
+          >OpenStreetMap contributors</a
+        >
+        (ODbL). Transit data © PID / ROPID, CC BY. Rendered with Three.js.
+        <a href="https://github.com/filipnavara/semmering-demo"
+          >Source code and credits</a
+        >.</small
+      >
+    </dialog>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

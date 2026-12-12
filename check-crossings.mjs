@@ -1,0 +1,106 @@
+import { gunzipSync } from "node:zlib";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import * as T from "three";
+import { upperViaduct, jinonice } from "./crossings.js";
+import { facadeCoordinates } from "./scenery.js";
+const w = JSON.parse(gunzipSync(readFileSync("public/world.bin")));
+const V = T.Vector3,
+  up = new V(0, 1, 0),
+  route = w.route.map((v) => new V(...v));
+const at = (s) => {
+  const t = (s + w.prefix) / 2,
+    i = Math.floor(t);
+  return route[i].clone().lerp(route[i + 1], t - i);
+};
+const pos = (s, x, y = 0) =>
+  at(s)
+    .addScaledVector(
+      at(s + 3)
+        .sub(at(s - 3))
+        .cross(up)
+        .normalize(),
+      x,
+    )
+    .addScaledVector(up, y);
+const structures = [];
+function mesh(g, m) {
+  const obj = new T.Mesh(g, m);
+  structures.push(obj);
+  return obj;
+}
+function beam(a, b, width, height) {
+  const obj = mesh(
+    new T.BoxGeometry(width, height, a.distanceTo(b) + 0.018),
+    new T.MeshBasicMaterial({ side: T.DoubleSide }),
+  );
+  obj.position.copy(a).lerp(b, 0.5);
+  obj.lookAt(b);
+  obj.updateMatrixWorld();
+}
+upperViaduct(pos, mesh);
+jinonice(beam, mesh);
+const ray = new T.Raycaster();
+function check(name, center, radius, tracks) {
+  let min = Infinity,
+    covered = 0;
+  const lanes = new Set();
+  for (const line of tracks) {
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i];
+      if (a.distanceTo(center) > radius) continue;
+      const side = b.clone().sub(a).cross(up).normalize();
+      const steps = Math.ceil(a.distanceTo(b) / 0.25);
+      for (let k = 0; k < steps; k++) {
+        const origin = a
+          .clone()
+          .lerp(b, k / steps)
+          .addScaledVector(up, 0.452);
+        for (const x of [-2.5, -1.5, 0, 1.5, 2.5]) {
+          ray.set(origin.clone().addScaledVector(side, x), up);
+          const hit = ray.intersectObjects(structures, false)[0];
+          if (hit) {
+            min = Math.min(min, hit.distance);
+            covered++;
+            lanes.add(x);
+          }
+        }
+        for (const sign of [-1, 1]) {
+          ray.set(
+            origin.clone().addScaledVector(up, 1),
+            side.clone().multiplyScalar(sign),
+          );
+          const hit = ray.intersectObjects(structures, false)[0];
+          assert(!hit || hit.distance > 2.5, name + " pier obstructs track");
+        }
+      }
+    }
+  }
+  console.log(
+    name,
+    covered,
+    "overhead samples, minimum headroom",
+    min.toFixed(2),
+    "m",
+  );
+  assert(lanes.size === 5 && min > 5.5);
+}
+check(
+  "Upper viaduct",
+  new V(-5369, 219, 2045),
+  13,
+  w.rails.map((l) => l.map((p) => new V(...p))),
+);
+check("Radlická", at(7854), 19, [route]);
+check("Footbridge", at(7885), 10, [route]);
+// No windows above the eaves on either a connected or separate gable.
+const wall = [
+  0, 0, 0, 6, 0, 0, 6, 6, 0, 0, 0, 0, 6, 6, 0, 0, 6, 0, 0, 6, 0, 6, 6, 0, 3, 9,
+  0,
+];
+const uv = facadeCoordinates(wall, () => 0);
+assert(uv[2] > 0 && uv[7] === 0 && (uv[26] === 0 || uv[25] < 0));
+assert(
+  facadeCoordinates([0, 2, 0, 6, 2, 0, 3, 5, 0], () => 0).every((v) => v === 0),
+);

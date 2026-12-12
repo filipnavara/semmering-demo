@@ -1,0 +1,178 @@
+"""Drape mapped surfaces and markings onto the same triangles as the WebGL terrain."""
+
+from pathlib import Path
+import gzip, json, sys, struct
+import shapely as sh
+import numpy as np
+from scipy.spatial import cKDTree
+
+
+def markings(tile):
+    # Palette indices correspond to the render layers in streets.js.
+    for key, style in [
+        ("pavement", 1),
+        ("pavement_asphalt", 1),
+        ("sett", 2),
+        ("road", 3),
+        ("trambed", 4),
+    ]:
+        for rings in tile["roads"].get(key, []):
+            if len(rings[0]) < 3:
+                continue
+            p = sh.Polygon(rings[0], rings[1:])
+            if not p.is_valid:
+                p = p.buffer(0)
+            yield style, p
+    seen = set()
+    for e in tile["drive"]:
+        if (
+            e.get("bridge")
+            or e.get("tunnel")
+            or e["hw"]
+            not in (
+                "primary",
+                "secondary",
+                "trunk",
+                "tertiary",
+                "motorway",
+                "primary_link",
+                "secondary_link",
+                "trunk_link",
+            )
+        ):
+            continue
+        pts = e["pts"]
+        key = tuple(sorted((tuple(pts[0]), tuple(pts[-1]))))
+        if key in seen:
+            continue
+        seen.add(key)
+        line = sh.LineString(pts)
+        if line.length < 10:
+            continue
+        lanes = int(e.get("lanes") or (1 if e.get("oneway") else 2))
+        w = min(e.get("width") or lanes * 3.1, lanes * 3.55)
+        if w < lanes * 2.35:
+            continue
+        for i in range(1, lanes):
+            shift = w * (i / lanes - 0.5)
+            path = sh.offset_curve(line, shift)
+            if path.is_empty:
+                continue
+            s = np.arange(3, path.length - 3, 6)
+            if not len(s):
+                continue
+            b = sh.line_interpolate_point(path, s)
+            c = sh.line_interpolate_point(path, s + 2.7)
+            seg = sh.linestrings(
+                np.stack([sh.get_coordinates(b), sh.get_coordinates(c)], axis=1)
+            )
+            for stripe in sh.buffer(seg, 0.085, cap_style="flat"):
+                yield 5, stripe
+    for pts in tile["crossings"]:
+        line = sh.LineString(pts)
+        for k in np.arange(0.5, line.length - 0.15, 0.97):
+            a, b = (
+                np.array(line.interpolate(k - 0.25).coords[0]),
+                np.array(line.interpolate(k + 0.25).coords[0]),
+            )
+            r = (b - a)[::-1] * [2.8, -2.8]
+            yield 5, sh.Polygon([a - r, a + r, b + r, b - r])
+    for e in tile["rails"]:
+        if e["kind"] != "tram":
+            continue
+        line = sh.LineString(e["pts"])
+        for sign in (-1, 1):
+            rail = sh.offset_curve(line, sign * 0.755)
+            yield 6, sh.buffer(rail, 0.153, cap_style="flat")
+            yield 7, sh.buffer(rail, 0.061, cap_style="flat")
+
+
+def triangles(grid):
+    a, b, c, d = grid[:-1, :-1], grid[1:, :-1], grid[:-1, 1:], grid[1:, 1:]
+    return np.stack([a, b, c, b, c, d], axis=2).reshape(-1, 3, 3)
+
+
+def drape(faces, items):
+    # Intersect in plan, then recover altitude from each original face plane.
+    polys = sh.polygons(faces[:, :, :2])
+    style, shapes = zip(*items)
+    left, right = sh.STRtree(polys).query(shapes, predicate="intersects")
+    parts = sh.intersection(np.array(shapes)[left], polys[right])
+    keep = sh.area(parts) > 0.001
+    tri, source = sh.get_parts(
+        sh.constrained_delaunay_triangles(parts[keep]), return_index=True
+    )
+    if not len(tri):
+        return np.empty((0, 3)), np.empty(0)
+    xy = sh.get_coordinates(tri).reshape(-1, 4, 2)[:, :3]
+    face = faces[right[keep][source]]
+    n = np.cross(face[:, 1] - face[:, 0], face[:, 2] - face[:, 0])
+    z = (
+        face[:, 0, 2, None]
+        - np.sum((xy - face[:, 0:1, :2]) * n[:, None, :2], axis=2) / n[:, 2, None]
+    )
+    return np.dstack([xy, z]).reshape(-1, 3), np.repeat(
+        np.array(style)[left[keep][source]], 3
+    )
+
+
+def build(root):
+    world = json.load(gzip.open("public/world.bin"))
+    base = np.array(world["base"])
+    heights = (
+        np.frombuffer(gzip.open("public/land.bin").read(), "<u2").reshape(
+            world["h"], world["w"]
+        )
+        / 100
+    )
+    tree = cKDTree(np.array(world["route"])[:, [0, 2]] * [1, -1])
+    roof = triangles(np.array(world["cover"])[:, :, [0, 2, 1]] * [1, -1, 1])
+    output = bytearray()
+    counts = np.zeros(8, int)
+    for i, j in np.ndindex(31, 31):
+        origin = base + np.array([i, j]) * 250
+        if tree.query(origin + 125)[0] > 480:
+            continue
+        t = json.load(
+            open(root / f"public/data/praha_now/tiles/{i + 35}_{j + 37}.json")
+        )
+        items = list(markings(t))
+        if not items:
+            continue
+        y, x = np.indices((63, 63)) * 250 / 62
+        faces = triangles(
+            np.dstack(
+                [
+                    x + origin[0],
+                    y + origin[1],
+                    heights[j * 62 : j * 62 + 63, i * 62 : i * 62 + 63],
+                ]
+            )
+        )
+        mask = (abs(roof[:, :, :2].mean(1) - origin - 125) < 132).all(1)
+        if mask.any():
+            faces = np.vstack([faces, roof[mask]])
+        pts, types = drape(faces, items)
+        if not len(pts):
+            continue
+        # Reject steep cuttings and any baked street level beneath the tunnel roof.
+        xyz = pts.reshape(-1, 3, 3)
+        normal = np.cross(xyz[:, 1] - xyz[:, 0], xyz[:, 2] - xyz[:, 0])
+        ok = abs(normal[:, 2]) > 0.92 * np.linalg.norm(normal, axis=1)
+        if mask.any():
+            r, k = tree.query(xyz[:, :, :2].mean(1))
+            ok &= ~((k >= 236) & (k < 816) & (r < 14) & (xyz[:, :, 2].mean(1) < 218))
+        use = np.repeat(ok, 3)
+        pts, types = pts[use], types[use]
+        counts += np.bincount(types, minlength=8)
+        packed = np.round((pts - [*origin, 180]) * 100)
+        assert np.max(abs(packed), initial=0) < 32767
+        output.extend(struct.pack("<ffI", *origin, len(pts)))
+        output.extend(packed.astype("<i2").tobytes())
+        output.extend(types.astype("u1").tobytes())
+    print("street vertices by layer", counts)
+    gzip.open("public/streets.bin", "wb", compresslevel=6).write(output)
+
+
+if __name__ == "__main__":
+    build(Path(sys.argv[1]))

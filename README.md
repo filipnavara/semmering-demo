@@ -1,0 +1,38 @@
+# Prague Semmering
+
+[Ride the live demo](https://filipnavara.github.io/semmering-demo/) · [Download the standalone HTML](https://raw.githubusercontent.com/filipnavara/semmering-demo/main/Semmering.html)
+
+![Crossing the Vltava beneath Vyšehrad](vysehrad-crossing.jpg)
+
+Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, route and scenery and works from disk. Press **Start ride** to leave Praha hlavní nádraží. The default 3× ride takes about five minutes on a machine capable of rendering in real time.
+
+- Space toggles playback. The speed button cycles through 1×, 2×, 3× and 6×.
+- C cycles through Chase, Cab, Aerial and Scenic. Drag to turn, scroll to zoom, double-click to reset the view.
+- Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha-Smíchov and Praha-Žvahov. The camera switches to Cab for the tunnel and returns to your selected view on exit.
+- Sound is synthesized and initially muted.
+
+## Development
+
+Use Node.js 22.12+ and npm. Run `npm ci`, then `npm run dev`. Use `npm run build` for a web build in dist/ or `npm run standalone` to recreate Semmering.html. The single-file build embeds the same data as the web build. Serve the web build with the .bin files intact, without treating them as HTTP gzip-encoded responses.
+
+Pushes to `main` run the geometry checks and deploy the web build through GitHub Actions. Run `npm run standalone` before committing a changed offline copy.
+
+Run `node check-crossings.mjs` to check the upper viaduct, both Jinonice crossings and window placement. Run `node check-river.mjs` to verify that all three approach tracks and the paired river tracks fit on the bridge deck. With Google Chrome installed, run `node ride-test.mjs` after the standalone build for a full offline trip and replay test. `node check.mjs intro 0 1100 3750 4654 7574 8234 9224 12570` saves sample screenshots in /tmp.
+
+## Geography and limits
+
+The 12.57 km ride follows a connected path through the IPR Praha DTM DI railway survey. Distances use the Streets of Prague S7 alignment to Praha-Smíchov and PID GTFS shape L1065V8 onward to Jinonice. Two links south of Smíchov are inferred, including the connection from the passenger platform toward the Semmering. The yard may differ from its current layout. The elevation fit combines survey, terrain and bridge heights and smooths abrupt steps across junctions. The Vinohrady tunnel, vaulted station roof and Vyšehrad railway bridge are illustrative. The ride uses the rightmost of three Vinohrady entrances. The neighbouring bores are modelled for the first 120 m, with a separate street surface over the tracks. The upper viaduct uses the pier layout of IPR bridge 1000213 with an adjustment for the skew crossing. Jinonice uses the Radlická road and pedestrian decks from structures 1000313 and 1000683. Street surfaces, tram rails and crossings are draped over the terrain near the ride. Lane markings are inferred from the road data. Signals are decorative. Turnouts, waiting passengers and parked trains are static. The reflections near the Vltava use an additional low-resolution render pass. The camera labelled Cab looks forward from the front of the train. The vehicle, speed profile, platforms, overhead lines, track details and masonry details are artistic approximations. The train passes through a simplified city without moving street traffic. Side cameras can occasionally pass through buildings and foliage.
+
+The binary data in public/ is ready to use. To repeat the optional conversion, run `python bake.py /path/to/streets-of-prague` with NumPy, SciPy, Pillow, Shapely 2.1+ and pyproj. Supply a checkout containing the built 250 m praha_now tiles (December 6, 2026 format, 63 × 63 height grids), the September 2026 DI archives under pipeline/.cache/dtm/DI, and pipeline/.cache/pid/PID_GTFS.zip. Verify the baked geometry with `python check-rails.py /path/to/streets-of-prague`. This checks terrain clearance at 25 cm intervals, tunnel roof clearance, shared junction heights, train alignment and unmatched ends within 630 m of the ride. Omit the checkout path to skip the source comparison. The lower viaduct, Fantova, figures and Vyšehrad GLBs and the facades, street-plaster, street-trees and bark WebP textures are copied unchanged from that project's public/ directory. The conversion retains nearby building triangles, rasterizes land cover, grades the rail corridor, adds woodland and compresses the results. Other Streets of Prague builds can have different data formats or GTFS shape IDs.
+
+## Credits
+
+- [Vyšehrad basilica](VYSEHRAD.md) from Streets of Prague, with photographs by Ludek. The model and atlas are CC BY-SA 4.0.
+
+- [Fantova budova](FANTOVA.md) from Streets of Prague, with photographic details by Lynx1211 and ŠJů. See the linked credits for source photographs and licenses. The model is CC BY-SA 4.0.
+
+- City tiles, passenger figures, façade and vegetation textures, and lower viaduct from [Streets of Prague](https://github.com/jonasjancarik/streets-of-prague). See its [asset notes](https://github.com/jonasjancarik/streets-of-prague/blob/main/assets/SOURCES.md). This project includes the AGPL-3.0 license in LICENSE.
+- Terrain, buildings, railway survey (DTM DI), bridge surveys, vegetation and streets use datový podklad © [IPR Praha](https://geoportalpraha.cz/), CC BY. Surface data © [ČÚZK](https://geoportal.cuzk.cz/), CC BY 4.0.
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+- Route adapted from [PID / ROPID open data](https://pid.cz/o-systemu/opendata/), CC BY 4.0.
+- [Three.js](https://threejs.org/) under MIT, see THREE-LICENSE.txt.

@@ -1,0 +1,16 @@
+{
+  "name": "semmering",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "standalone": "npm run build && node standalone.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "1.64.0",
+    "vite": "8.3.1"
+  }
+}

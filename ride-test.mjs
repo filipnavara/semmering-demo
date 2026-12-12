@@ -1,0 +1,61 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 840, height: 550 },
+    offline: true,
+  });
+  const errors = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text().slice(-800));
+  });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(new URL("./Semmering.html", import.meta.url).href);
+  await page.click("#speed");
+  await page.click("#play");
+  await page.click("#sound");
+  await page.keyboard.press("Space");
+  assert.equal(await page.textContent("#play"), "Play");
+  await page.keyboard.press("Space");
+  for (const name of ["Cab", "Aerial", "Scenic", "Chase"]) {
+    await page.keyboard.press("c");
+    assert.equal(await page.textContent("#camera"), name);
+  }
+  for (const target of [
+    490, 1120, 1800, 3750, 4654, 7454, 8154, 9224, 11354, 12570,
+  ]) {
+    if (process.argv.includes("--quick")) {
+      await page.locator("#seek").evaluate((el, t) => {
+        el.value = t - 15;
+        el.dispatchEvent(new Event("input"));
+      }, target);
+    }
+    await page.waitForFunction(
+      (t) => +document.getElementById("seek").value >= t,
+      target,
+      { timeout: 100000 },
+    );
+    console.log(await page.textContent("#caption"));
+    if ([4654, 9224].includes(target)) {
+      await page.waitForTimeout(500);
+      assert.equal(await page.inputValue("#seek"), String(target));
+    }
+  }
+  // The range input rounds to the nearest metre before the vehicle stops.
+  await page.waitForFunction(
+    () => document.getElementById("play").textContent === "Replay",
+  );
+  await page.click("#play");
+  await page.waitForFunction(
+    () => +document.getElementById("seek").value < 100,
+  );
+  assert.equal(await page.textContent("#play"), "Pause");
+  assert.deepEqual(errors, []);
+  console.log("Offline ride and replay passed");
+} finally {
+  await browser.close();
+}

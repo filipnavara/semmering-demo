@@ -1,0 +1,288 @@
+import * as T from "three";
+
+// Neighbouring wall triangles share a projection and a single eaves line.
+// The lowest point on the top boundary limits the last complete storey.
+export function facadeCoordinates(position, ground) {
+  const layout = new Float32Array(position.length);
+  const groups = new Map(),
+    edges = new Map();
+  for (let i = 0; i < position.length; i += 9) {
+    const a = new T.Vector3().fromArray(position, i),
+      b = new T.Vector3().fromArray(position, i + 3),
+      c = new T.Vector3().fromArray(position, i + 6);
+    const n = new T.Triangle(a, b, c).getNormal(new T.Vector3());
+    if (Math.abs(n.y) > 0.002 || n.lengthSq() < 0.5) continue;
+    const points = [a, b, c];
+    const keys = points.map((v) =>
+      [v.x, v.y, v.z].map((t) => Math.round(t * 100)).join(),
+    );
+    const sides = keys.map((v, j) => [v, keys[(j + 1) % 3]].sort().join("/"));
+    const links = sides
+      .map((k) => edges.get(k))
+      .filter((w) => w && Math.abs(w.n.dot(n)) > 0.99999);
+    const group = links[0] || { n, faces: [], boundary: new Map() };
+    groups.set(group, true);
+    for (const other of links) {
+      if (group === other || !groups.has(other)) continue;
+      for (const face of other.faces) {
+        group.faces.push(face);
+        for (const k of face.sides)
+          if (edges.get(k) === other) edges.set(k, group);
+      }
+      for (const [k, v] of other.boundary) group.boundary.set(k, v);
+      groups.delete(other);
+    }
+    group.faces.push({ i, points, sides });
+    sides.forEach((key, j) => {
+      if (!group.boundary.delete(key))
+        group.boundary.set(key, [
+          points[j],
+          points[(j + 1) % 3],
+          points[(j + 2) % 3],
+        ]);
+      edges.set(key, group);
+    });
+  }
+  for (const wall of groups.keys()) {
+    const axis = new T.Vector3(wall.n.z, 0, -wall.n.x).normalize();
+    if ((Math.abs(axis.x) > Math.abs(axis.z) ? axis.x : axis.z) < 0)
+      axis.negate();
+    let top = Infinity,
+      bottom = -Infinity,
+      lo = Infinity,
+      hi = -Infinity;
+    for (const [a, b, c] of wall.boundary.values()) {
+      const x = a.dot(axis),
+        dx = b.dot(axis) - x;
+      lo = Math.min(lo, x);
+      hi = Math.max(hi, x);
+      if (Math.abs(dx) < 0.02) continue;
+      const edgeHeight = a.y + ((b.y - a.y) * (c.dot(axis) - x)) / dx;
+      if (c.y < edgeHeight) top = Math.min(top, a.y, b.y);
+      else bottom = Math.max(bottom, a.y, b.y);
+    }
+    const width = hi - lo;
+    if (width < 1.8 || !Number.isFinite(top - bottom)) continue;
+    const mid = wall.faces[0].points[0].clone();
+    mid.addScaledVector(axis, (lo + hi) / 2 - mid.dot(axis));
+    bottom = Math.max(bottom, ground(mid) - 0.45);
+    const height = top - bottom;
+    if (height < 2.2) continue;
+    const style =
+      height < 8.5
+        ? 3
+        : height > 23
+          ? 10
+          : [0, 2, 6, 7, 8][Math.floor(top * 10) % 5];
+    const cols = Math.max(1, Math.round(width / 2.95)),
+      rows = Math.max(1, Math.round(height / 3.38));
+    for (const { i, points } of wall.faces)
+      points.forEach((p, j) => {
+        const k = i + j * 3;
+        layout[k] = ((p.dot(axis) - lo) * cols) / width;
+        layout[k + 1] = ((top - p.y) * rows) / height;
+        layout[k + 2] = style + 1;
+      });
+  }
+  return layout;
+}
+
+export function cityMaterial(facade, plaster) {
+  const mat = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    flatShading: true,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.facade = { value: facade };
+    shader.uniforms.stucco = { value: plaster };
+    const shared = "varying vec3 vBay; varying vec3 local;\n";
+    shader.vertexShader =
+      shared +
+      "attribute vec3 bay;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nlocal=position;vBay=bay;",
+      );
+    shader.fragmentShader =
+      shared +
+      "uniform sampler2D facade,stucco;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+    vec3 n=normalize(cross(dFdx(local),dFdy(local)));
+    if(vBay.z>.5 && vBay.y>=0. && abs(n.y)<.03){
+      float sheet=floor(vBay.z+.5)-1.;
+      float col=mod(floor(vBay.x)+2.*sheet,3.);
+      vec2 scale=vec2(6.,24.);
+      vec2 uv=(vec2(col,sheet*2.)+.025+.95*fract(vBay.xy))/scale;
+      vec3 tile=textureGrad(facade,uv,dFdx(vBay.xy)/scale,dFdy(vBay.xy)/scale).rgb;
+      vec3 tint=mix(vec3(1.),diffuseColor.rgb*1.72,.78);
+      diffuseColor.rgb=tile*tint*1.14;
+      float pane=1.-smoothstep(.035,.18,dot(tile,vec3(.3,.55,.15)));
+      float room=fract(sin(dot(floor(vBay.xy),vec2(67.3,17.4))+sheet)*1345.13);
+      float sky=clamp(reflect(normalize(local-cameraPosition),n).y*1.8+.28,0.,1.);
+      diffuseColor.rgb+=pane*(vec3(.04,.081,.13)*sky+vec3(.24,.116,.032)*smoothstep(.95,.99,room));
+      float sill=fract(vBay.y);
+      diffuseColor.rgb*=1.-.15*exp(-sill*22.);
+      diffuseColor.rgb*=.79+.41*texture2D(stucco,vBay.xy*.64).r;
+      diffuseColor.rgb*=mix(.67,1.,smoothstep(0.,.14,vBay.y));
+    }else if(abs(n.y)>.15){
+      vec2 r=local.xz*vec2(5.,3.4);
+      float detail=1.-smoothstep(.2,1.3,length(fwidth(r)));
+      diffuseColor.rgb*=1.+detail*(.12*cos(r.x*6.283)-.26*step(.86,fract(r.y)));
+      diffuseColor.rgb*=.8+.35*texture2D(stucco,local.xz*.19).r;
+    }`,
+      );
+  };
+  return mat;
+}
+
+// Radial foliage sprays with outward-facing normals and a darker crown interior.
+export function crown(random) {
+  const pos = [],
+    uv = [],
+    normals = [],
+    tints = [];
+  function spray(angle, x, y, z, width, height, tilt, light) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    for (const [u, v] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ]) {
+      const a = (u - 0.5) * width,
+        b = (v - 0.5) * height;
+      pos.push(x + a * c + b * tilt * s, y + b, z - a * s + b * tilt * c);
+      normals.push(s * 0.68, 0.74, c * 0.68);
+      uv.push((0.02 + 0.96 * u) / 3, 0.02 + 0.96 * v);
+      const f = (0.47 + 0.53 * v) * light;
+      tints.push(f, f, f);
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = i * 2.4,
+      r = i < 9 ? 0.52 : i < 14 ? 0.3 : 0;
+    spray(
+      a,
+      Math.sin(a) * r,
+      (i < 9 ? -0.22 : i < 14 ? 0.27 : 0.53) + random() * 0.17,
+      Math.cos(a) * r,
+      1.35 + random() * 0.35,
+      1.37 + random() * 0.36,
+      0.3 + random() * 0.4,
+      0.79 + random() * 0.33,
+    );
+  }
+  const g = new T.BufferGeometry();
+  for (const [key, data, size] of [
+    ["position", pos, 3],
+    ["uv", uv, 2],
+    ["normal", normals, 3],
+    ["color", tints, 3],
+  ])
+    g.setAttribute(key, new T.Float32BufferAttribute(data, size));
+  return g;
+}
+
+export function shadeTerrain(land, trees, base, plaster, occlusion) {
+  const c = document.createElement("canvas");
+  c.width = 3875;
+  c.height = 3875;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  const spot = document.createElement("canvas");
+  spot.width = spot.height = 64;
+  const dc = spot.getContext("2d"),
+    g = dc.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(0,0,0,.61)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  dc.fillStyle = g;
+  dc.fillRect(0, 0, 64, 64);
+  for (const [x, , z, h, r] of trees) {
+    const radius = Math.min(0.48 * h, r) * 0.92;
+    ctx.globalAlpha = 0.54;
+    ctx.drawImage(
+      spot,
+      (x - base[0] + h * 0.82) / 2 - radius,
+      (-z - base[1] + h * 0.54) / 2 - radius,
+      radius * 2.15,
+      radius * 2,
+    );
+    ctx.globalAlpha = 1;
+    ctx.drawImage(
+      spot,
+      (x - base[0]) / 2 - radius,
+      (-z - base[1]) / 2 - radius,
+      radius * 2,
+      radius * 2,
+    );
+  }
+  const ao = new T.CanvasTexture(c);
+  ao.flipY = false;
+  land.onBeforeCompile = (shader) => {
+    shader.uniforms.cityShadow = { value: occlusion };
+    shader.uniforms.understory = { value: ao };
+    shader.uniforms.grit = { value: plaster };
+    shader.fragmentShader =
+      "uniform sampler2D understory,grit,cityShadow;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+    vec2 p=vMapUv*vec2(7750.,7750.);
+    float shade=texture2D(understory,vMapUv).r;
+    float city=texture2D(cityShadow,vMapUv).r;
+    shade*=1.-city*mix(.56,1.42,smoothstep(55.,136.,length(vViewPosition)));
+    float green=smoothstep(.01,.08,diffuseColor.g-diffuseColor.r);
+    vec3 field=vec3(.62,.85,.85);
+    float noise=texture2D(grit,p*.32).r+texture2D(grit,p*.037).g;
+    float clumps=texture2D(grit,p*.107).r;
+    float fine=texture2D(grit,p*1.33).g;
+    field*=mix(vec3(.58,.68,.77),vec3(1.34,1.16,.85),smoothstep(.25,.68,clumps))*(.67+.72*fine);
+    float water=smoothstep(.12,.22,diffuseColor.b-diffuseColor.r);
+    diffuseColor.rgb*=mix(vec3(.94),field,green)*(.6+.42*noise)*shade;
+    if(water>0.){
+      float ripples=texture2D(grit,p*vec2(.13,.74)).r;
+      float shine=pow(max(0.,sin(p.y*8.+ripples*33.)),10.);
+      vec3 river=mix(vec3(.035,.138,.169),vec3(.21,.41,.54),ripples)+shine*.045;
+      diffuseColor.rgb=mix(diffuseColor.rgb,river,water);
+    }
+   `,
+      );
+  };
+}
+
+// A clump of tapered blades, with dry seed heads and shaded bases.
+export function grasses(random) {
+  const pos = [],
+    rgb = [];
+  for (let i = 0; i < 32; i++) {
+    const angle = i * 2.4,
+      r = random() * 0.48,
+      c = Math.cos(angle),
+      s = Math.sin(angle);
+    const x = c * r,
+      z = s * r,
+      h = (0.4 + random() * 0.8) * (1 - r * 0.55),
+      w = 0.028 + random() * 0.033;
+    const tip = [x + c * 0.26, h, z + s * 0.26],
+      m = [x + c * 0.064, h * 0.6, z + s * 0.064];
+    const a = [x - w * s, -0.09, z + w * c],
+      b = [x + w * s, -0.09, z - w * c],
+      l = [m[0] - w * s * 0.6, m[1], m[2] + w * c * 0.6],
+      q = [m[0] + w * s * 0.6, m[1], m[2] - w * c * 0.6];
+    pos.push(...a, ...b, ...l, ...b, ...q, ...l, ...l, ...q, ...tip);
+    for (const v of [0.27, 0.27, 0.87, 0.27, 0.87, 0.87, 0.87, 0.87, 1.35])
+      rgb.push(v, v, v * 0.85);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+  g.computeVertexNormals();
+  return g;
+}

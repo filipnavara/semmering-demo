@@ -1,0 +1,294 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #82b5ce;
+  color: white;
+  font:
+    16px -apple-system,
+    BlinkMacSystemFont,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  overflow: hidden;
+}
+#view,
+body:before {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#view:active {
+  cursor: grabbing;
+}
+body:before {
+  content: "";
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    #0b284463,
+    transparent 25%,
+    transparent 60%,
+    #0b192b77
+  );
+}
+header,
+footer,
+nav,
+#load {
+  position: fixed;
+  z-index: 2;
+}
+header {
+  top: 32px;
+  left: 3.3vw;
+  pointer-events: none;
+  text-shadow: 0 2px 12px #11284050;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 700;
+  gap: 12px;
+}
+b {
+  background: #d53331;
+  padding: 4px 9px;
+  border-radius: 6px;
+  letter-spacing: 0.3px;
+  font-size: 16px;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 58px);
+  letter-spacing: -0.05em;
+  margin: 8px 0;
+}
+nav {
+  right: 3.3vw;
+  top: 32px;
+  display: flex;
+  gap: 9px;
+}
+button {
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 24px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+button:hover {
+  background: #13293f16;
+}
+nav button {
+  background: #13293985;
+  backdrop-filter: blur(14px);
+}
+nav button:hover {
+  background: #132939ce;
+}
+svg {
+  width: 21px;
+  height: 21px;
+}
+footer {
+  bottom: 4vh;
+  width: min(760px, 94vw);
+  left: 50%;
+  transform: translateX(-50%);
+}
+#caption {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 12px 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 5px #000;
+  font-size: 15px;
+}
+#stats {
+  font-variant-numeric: tabular-nums;
+}
+#panel,
+dialog {
+  background: #fffdf6f7;
+  color: #162636;
+  border-radius: 22px;
+  padding: 17px 24px 23px;
+  box-shadow: 0 8px 40px #09172533;
+}
+#controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gap {
+  flex: 1;
+}
+.divider {
+  height: 20px;
+  width: 1px;
+  background: #d3d4ce;
+  margin: 0 5px;
+}
+#play {
+  background: #ce3229;
+  color: white;
+  padding: 0 21px;
+  height: 46px;
+}
+#play:hover {
+  background: #ad261e;
+}
+#camera {
+  min-width: 108px;
+}
+#line {
+  height: 5px;
+  background: #c7cdc9;
+  border-radius: 4px;
+  position: relative;
+  margin: 23px 6px 26px;
+}
+#progress {
+  height: 100%;
+  background: #cb3028;
+}
+#seek {
+  position: absolute;
+  inset: -10px -8px;
+  width: calc(100% + 16px);
+  height: 25px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+#seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 3px solid white;
+  box-shadow: 0 0 0 1px #cd3029;
+  border-radius: 100%;
+  background: #cd3029;
+}
+.station {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #fffdf6;
+  border: 3px solid;
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+}
+.station button {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 14px;
+  padding: 0;
+  height: 23px;
+}
+.station:first-of-type button {
+  left: 0;
+}
+.station:nth-child(2) button {
+  transform: translateX(-8px);
+}
+.station:nth-child(5) button {
+  transform: translateX(calc(-100% + 8px));
+}
+dialog {
+  border: none;
+  width: min(440px, 92vw);
+  line-height: 1.55;
+}
+dialog::backdrop {
+  background: #14293670;
+}
+#close {
+  float: right;
+  font-size: 26px;
+}
+a {
+  color: inherit;
+}
+#load {
+  top: 50%;
+  width: 100%;
+  text-align: center;
+  text-shadow: 0 2px 4px #234;
+}
+@media (max-width: 600px) {
+  header,
+  nav {
+    top: 17px;
+  }
+  nav button {
+    min-width: 34px;
+    height: 34px;
+  }
+  nav {
+    gap: 4px;
+  }
+  h1 {
+    margin-top: 16px;
+  }
+  #panel {
+    padding: 12px 14px 19px;
+  }
+  #controls {
+    gap: 0;
+    font-size: 14px;
+  }
+  #play {
+    padding: 0 12px;
+  }
+  #camera {
+    min-width: 85px;
+  }
+  .station button {
+    font-size: 11px;
+  }
+  #caption {
+    font-size: 12px;
+    margin: 0 4px 10px;
+  }
+  footer {
+    bottom: 15px;
+  }
+  .brand {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+}
+
+@media (max-width: 500px) {
+  .station button {
+    font-size: 10px;
+  }
+  #caption {
+    font-size: 11px;
+  }
+  .station:nth-child(4) button {
+    transform: translateX(-74%);
+  }
+}
