@@ -275,10 +275,12 @@ for k, b in tiles:
         axis = np.array([-0.422, -0.907])
         delta = xy - [-2169.009, 2617.414]
         mask &= ~((abs(delta @ axis) < 119) & (abs(delta @ [0.907, -0.422]) < 22))
-        mask &= ~(
-            (abs((xy - pre[0]) @ axis) < 175)
-            & (abs((xy - pre[0]) @ [0.907, -0.422]) < 43)
-        )
+        # The east wall of the original train shed lies 42.8–44.5 m
+        # from the surveyed departure track. Clear it with the old roof,
+        # without expanding the cut on the Fantova side.
+        along = (xy - route[0]) @ axis
+        across = (xy - route[0]) @ [0.907, -0.422]
+        mask &= ~((abs(along) < 175) & (across > -43) & (across < 46))
     # Replace the survey shell with the detailed basilica at Vyšehrad.
     if np.linalg.norm(b + 125 - [-3418, 531]) < 225:
         local = b + xyz.mean(axis=1)[:, [0, 2]] / 100 - [-3440.04, 532.125]
