@@ -45,10 +45,15 @@ try {
     "national-museum.glb",
     "ride-3.bin",
   ]);
-  for (const name of ["hradcany-horizon.glb", "petrin-tower.glb", "zizkov.glb"])
+  for (const name of [
+    "hradcany-horizon.glb",
+    "petrin-tower.glb",
+    "zizkov.glb",
+    "ludmila.glb",
+  ])
     assert.ok(requested.includes(name), name);
-  assert.equal(requested.length, 20);
-  assert.equal(new Set(requested).size, 20);
+  assert.equal(requested.length, 21);
+  assert.equal(new Set(requested).size, 21);
   assert.equal(await page.textContent("#play"), "Play");
   assert.deepEqual(errors, []);
   console.log("Playback, priority jump and complete scenery passed");

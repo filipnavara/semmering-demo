@@ -5,14 +5,19 @@ import { railAudio } from "./sound.js";
 import { traffic, sidings } from "./traffic.js";
 import { cityElefant, spacing } from "./cityelefant.js";
 import { terrain } from "./terrain.js";
-import { placeMuseum, clearMuseum } from "./museum.js";
+import {
+  placeMuseum,
+  clearMuseum,
+  placeBasilica,
+  clearBasilica,
+} from "./landmarks.js";
 import { placeMemorial, clearMemorial } from "./memorial.js";
 import {
   flightPlanner,
   trackside,
   spans,
   ridgeTour,
-  museumTour,
+  vinohradyTour,
 } from "./scenic.js";
 import { hillside } from "./hillside.js";
 import { northApproach } from "./north.js";
@@ -312,6 +317,7 @@ async function addSection(id, city) {
     omitOperaShell(g);
     clearMemorial(g);
     clearMuseum(g);
+    clearBasilica(g);
     rooftops(scene, g, elevation);
     mesh(g, buildings);
   }
@@ -1044,9 +1050,9 @@ function frame(s, speed) {
     eye = pos(s - 28, -118, 151);
     target = pos(s - 7, 0, 30);
   }
-  const museumView = scenic ? museumTour(d, eye, target, cam.aspect) : 0;
+  const vinohradyView = scenic ? vinohradyTour(d, eye, target, cam.aspect) : 0;
   const touring = scenic
-    ? Math.max(museumView, ridgeTour(northDistance, eye, target))
+    ? Math.max(vinohradyView, ridgeTour(northDistance, eye, target))
     : 0;
   const cab = !preview && (mode === 1 || inside);
   const delta = cab ? target.clone().sub(eye) : eye.clone().sub(target);
@@ -1111,7 +1117,9 @@ function frame(s, speed) {
   sky.position.copy(eye);
   horizon?.(eye);
   sail(d);
-  sun.target.position.copy(at(s)).lerp(target, Math.max(operaView, museumView));
+  sun.target.position
+    .copy(at(s))
+    .lerp(target, Math.max(operaView, vinohradyView));
   sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
   water(d, performance.now() / 1000);
   // The cutaway fades as the camera leaves the train for a landmark.
@@ -1259,6 +1267,8 @@ function tick(now) {
       distance === central ? " · S2 → S7" : " · S7 → S65";
   if (!preview && mode === 3 && fromCentral >= 435 && fromCentral <= 690)
     $("place").textContent = "Národní muzeum";
+  if (!preview && mode === 3 && fromCentral >= 880 && fromCentral <= 1200)
+    $("place").textContent = "Bazilika svaté Ludmily";
   $("stats").textContent = preview
     ? (end / 1000).toFixed(2) + " km  ·  5 stations"
     : (distance / 1000).toFixed(2) +
@@ -1342,6 +1352,10 @@ async function streamScenery() {
       at: central + 520,
       load: async () =>
         placeMuseum((await model("national-museum")).scene, scene),
+    },
+    {
+      at: central + 1020,
+      load: async () => placeBasilica((await model("ludmila")).scene, scene),
     },
     {
       at: 9200,

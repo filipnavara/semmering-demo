@@ -126,15 +126,20 @@ const ridge = [
   [5860, -2040, 248, -2860, -1998, 212, -2860],
 ];
 // Metres from hlavní nádraží. Cross the square in front of the museum
-// and arc back over Wilsonova to rejoin the tunnel flyover.
-const museum = [
+// then cross Wilsonova and arc around the basilica on náměstí Míru.
+const vinohrady = [
   [315, -2445, 292, -2415, -2325, 219, -2325],
   [405, -2535, 338, -2380, -2430, 232, -2220],
   [495, -2620, 300, -2270, -2490, 228, -2150],
   [565, -2550, 282, -2300, -2490, 227, -2150],
   [660, -2390, 330, -2320, -2480, 226, -2147],
   [765, -2220, 360, -2100, -2360, 235, -1980],
-  [880, -2210, 361, -1830, -2320, 240, -1800],
+  [855, -2180, 345, -1900, -2135, 260, -1740],
+  [960, -2166, 318, -1797, -2042, 268, -1764],
+  [1040, -2165, 295, -1729, -2048, 268, -1766],
+  [1140, -2083, 313, -1644, -2036, 268, -1761],
+  [1240, -2030, 351, -1570, -2140, 252, -1650],
+  [1360, -2060, 359, -1410, -2180, 239, -1370],
 ];
 function sample(tour, d, offset) {
   const start = tour.findIndex((k) => k[0] >= d);
@@ -175,12 +180,14 @@ function flight(tour, d, eye, target) {
 export function ridgeTour(d, eye, target) {
   return flight(ridge, d, eye, target);
 }
-export function museumTour(d, eye, target, aspect) {
-  const weight = flight(museum, d, eye, target);
+export function vinohradyTour(d, eye, target, aspect) {
+  const weight = flight(vinohrady, d, eye, target);
   if (weight && aspect < 0.8) {
     const widen =
+      T.MathUtils.smoothstep(d, 855, 960) *
+        (1 - T.MathUtils.smoothstep(d, 1140, 1240)) +
       T.MathUtils.smoothstep(d, 405, 490) *
-      (1 - T.MathUtils.smoothstep(d, 660, 765));
+        (1 - T.MathUtils.smoothstep(d, 660, 765));
     eye.lerp(target, -widen * (0.8 / aspect - 1));
   }
   return weight;

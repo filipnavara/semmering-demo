@@ -111,6 +111,8 @@ try {
   }
   await seek(6650);
   assert.equal(await page.textContent("#place"), "Národní muzeum");
+  await seek(7164);
+  assert.equal(await page.textContent("#place"), "Bazilika svaté Ludmily");
   await seek(7850);
   assert.equal(await page.textContent("#camera"), "Scenic");
   await page.keyboard.press("c");
