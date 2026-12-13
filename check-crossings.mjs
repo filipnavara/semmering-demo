@@ -1,3 +1,4 @@
+import { zvahovBridge } from "./zvahov.js";
 import { approachStreet } from "./portals.js";
 import { streetIndex } from "./landing-fit.mjs";
 import { gradeWilsonova, stationPoint } from "./wilsonova.js";
@@ -162,6 +163,47 @@ checkUnderpass(
   2,
   2.5,
 );
+
+// A rail deck can be present in plan while the bank still blocks the street.
+function checkZvahov() {
+  const first = structures.length;
+  zvahovBridge(pos, beam);
+  const bridge = structures.splice(first);
+  let min = Infinity;
+  for (const offset of [-2, 0, 2]) {
+    let covered = 0,
+      previous;
+    for (let d = -23; d <= 17; d += 0.5) {
+      const p = new V(
+        -4615.19 + 0.91 * d - 0.415 * offset,
+        0,
+        1627.82 + 0.415 * d + 0.91 * offset,
+      );
+      const h = streetAt(p.x, -p.z);
+      assert(
+        Number.isFinite(h) && Math.abs(pavement(p) - h) < 0.04,
+        "Žvahov road surface at " + d,
+      );
+      if (previous !== undefined)
+        assert(Math.abs(previous - h) < 0.085, "Žvahov road grade at " + d);
+      previous = h;
+      ray.set(p.setY(h + 0.05), up);
+      const hit = ray.intersectObjects(bridge, false)[0];
+      if (hit) {
+        min = Math.min(min, hit.distance + 0.05);
+        covered += 0.5;
+      }
+    }
+    assert(covered > 11 && covered < 17, "Žvahov span over both tracks");
+  }
+  assert(min >= 3.5, "Žvahov road obstructed");
+  console.log(
+    "Žvahov railway bridge, minimum model headroom",
+    min.toFixed(2),
+    "m",
+  );
+}
+checkZvahov();
 
 // Exercise both sides of each transverse joint and the lanes between
 // them. Ground-level street samples alone miss holes in a raised ramp.

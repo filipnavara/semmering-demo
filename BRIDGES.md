@@ -74,3 +74,7 @@ The comparison used the project's baked railway, local Streets of Prague road ti
 The survey compared samples every 3 m with the asphalt triangles from `roadBridges` in `crossings.js`, allowing 0.5 m at the edges. IPR surface elevations were compared with the terrain to distinguish raised spans from possible approach seams. The comparison does not certify individual pier positions, prove current construction status or cover every untagged structure, footway or railway bridge.
 
 Run `node check-crossings.mjs` to check representative deck heights and rail clearances against the bundled world. The full road sampling above also used the external Streets of Prague tiles.
+
+### Praha-Žvahov, 15.23 km
+
+The residential link towards Nad Zlíchovem passes beneath both railway tracks. The bridge tags are on the rails, so a survey of road bridges alone misses it. The model uses a common deck with skew abutments and estimates the road grade from the approaches. The signs show the mapped 3.5 m vehicle limit. The crossing test follows three paths along the baked street at half-metre intervals and checks continuity, grade, overhead coverage and clearance.

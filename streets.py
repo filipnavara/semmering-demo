@@ -247,6 +247,22 @@ def wilsonova_trams():
     ]
 
 
+def zvahov_underpass(grid, base):
+    """Keep the Nad Zlíchovem access road below both tracks at km 15.23."""
+    x, y = np.rint(([-4615.19, -1627.82] - np.asarray(base)) * 62 / 250).astype(int)
+    j, i = np.mgrid[y - 9:y + 10, x - 9:x + 10]
+    east = base[0] + i * 250 / 62 + 4615.19
+    north = base[1] + j * 250 / 62 + 1627.82
+    along = east * .91 - north * .415
+    across = abs(east * .415 + north * .91)
+    # Allow for the corners of the four-metre terrain triangles. Recover
+    # the grade from the street on either side of the railway embankment.
+    floor = np.interp(along, [-24, -16, -6, 0, 12, 21], [241.8, 241.9, 241.35, 241, 239.7, 239.2])
+    mask = (along > -25) & (along < 18) & (across < 9)
+    ceiling = floor + np.maximum(0, across - 6.5) * .54
+    grid[j[mask], i[mask]] = np.minimum(grid[j[mask], i[mask]], ceiling[mask])
+
+
 def wilsonova_underpass(grid, base):
     # Recover the street grade across the discontinuity in the height field.
     x, y = np.rint(([-2060, 2900] - np.array(base)) * 62 / 250).astype(int)

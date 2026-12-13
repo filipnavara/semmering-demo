@@ -1,3 +1,4 @@
+import * as zvahov from "./zvahov.js";
 import { gradeWilsonova } from "./wilsonova.js";
 import { clearBridgeSites } from "./corridor.js";
 import gardens from "./courtyards.json";
@@ -526,7 +527,9 @@ northApproach({
   tracks: trackLines,
 });
 buildRailway(scene, trackLines, beam, rand, points);
+zvahov.zvahovBridge(pos, beam, mesh);
 for (let s = -120; s < 8040; s += 4) {
+  if (s >= zvahov.start && s < zvahov.end) continue;
   const viaduct =
     (s >= 2824 && s < 3008) ||
     (s >= 3512 && s < 3620) ||
@@ -637,6 +640,7 @@ for (let s = 985; s < 7830; s += 1.4) {
   if (
     (s > 2810 && s < 3010) ||
     (s > 3480 && s < 3680) ||
+    (s > zvahov.start - 2 && s < zvahov.end + 2) ||
     Math.abs(s - 4570) < 60 ||
     s > 7300
   )
@@ -661,6 +665,7 @@ const plant = new T.MeshLambertMaterial({
   vertexColors: true,
 });
 for (const [x, y, z] of verge) {
+  if (zvahov.inCut(x, z)) continue;
   const r = rand(),
     h = 0.21 + rand() * 0.52;
   const q = new T.Quaternion().setFromAxisAngle(up, rand() * 6.28);
