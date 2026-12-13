@@ -1,3 +1,4 @@
+import { clearBridgeSites } from "./corridor.js";
 import gardens from "./courtyards.json";
 import { station as buildSmichov } from "./smichov.js";
 import { tower, castle } from "./skyline.js";
@@ -318,6 +319,7 @@ async function addSection(id, city) {
     clearMemorial(g);
     clearMuseum(g);
     clearBasilica(g);
+    clearBridgeSites(g);
     rooftops(scene, g, elevation);
     mesh(g, buildings);
   }
@@ -429,7 +431,13 @@ for (const p of hillside(walks, beam, lamps, onTrack)) {
 for (let i = trees.length - 1; i >= 0; i--) {
   const [x, y, z, H, R] = trees[i];
   if (
-    onTrack(x, Math.min(y, elevation({ x, z })), z, Math.min(H * 0.4, R) + 1.4)
+    onTrack(
+      x,
+      Math.min(y, elevation({ x, z })),
+      z,
+      Math.min(H * 0.4, R) + 1.4,
+    ) ||
+    onTrack(x, y + H * 0.7, z, R)
   )
     trees.splice(i, 1);
 }
@@ -887,6 +895,7 @@ canvas.onwheel = (e) =>
 const tripod = trackside(pos, smichov, end, planner.height);
 let flight = planner.plan(pos, smichov, end);
 const lowBridges = [
+  [4415, 4460],
   [5380, 5510],
   [5960, 6060],
   [7688, 7704],

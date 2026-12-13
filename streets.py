@@ -260,7 +260,11 @@ def wilsonova_underpass(grid, base):
 
 def build(root):
     bake_tram(root)
-    liben = bake_liben(root)
+    tram_decks = sh.union_all([
+        bake_liben(root),
+        sh.LineString([(-3642.15, -1042.47), (-3980.52, -1043.95)]).buffer(4, cap_style="flat"),
+        sh.LineString([(-1876.21, 677.91), (-1883.3, 691.03)]).buffer(4, cap_style="flat"),
+    ])
     world = json.load(gzip.open("public/world.bin"))
     base = np.array(world["base"])
     heights = (
@@ -350,10 +354,10 @@ def build(root):
                 inside_vitkov & (r < 22) & (xyz[:, :, 2].mean(1) < rail_level[k] + 8)
             )
         # Do not draw a second pair of tram tracks on the railway below.
-        if liben.distance(sh.Point(origin + 125)) < 180:
+        if tram_decks.distance(sh.Point(origin + 125)) < 180:
             x, y, _ = xyz.mean(1).T
             tram = np.isin(types[::3], [4, 6, 7])
-            ok &= ~(tram & sh.contains_xy(liben, x, y))
+            ok &= ~(tram & sh.contains_xy(tram_decks, x, y))
         for footprint, ceiling in overhead:
             if footprint.distance(sh.Point(origin + 125)) < 180:
                 x, y, z = xyz.mean(1).T

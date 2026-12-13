@@ -78,4 +78,4 @@ The binary data in public/ is ready to use. To repeat the optional conversion, r
 - Route adapted from [PID / ROPID open data](https://pid.cz/o-systemu/opendata/), CC BY 4.0.
 - [Three.js](https://threejs.org/) under MIT, see THREE-LICENSE.txt.
 
-See the [road bridge survey](BRIDGES.md) for missing approach ramps and nearby spans.
+See the [road bridge survey](BRIDGES.md) for coverage, modeled approaches and estimated spans.

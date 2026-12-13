@@ -63,6 +63,42 @@ const flyover = structures
 zlichov(beam, mesh);
 const railLines = w.rails.map((l) => l.map((p) => new V(...p)));
 const ray = new T.Raycaster();
+// Separate deck heights from street paint on the terrain below.
+const surfaces = structures
+  .slice(roadStart)
+  .filter((o) => o.geometry.attributes.color);
+for (const [name, x, n, h] of [
+  ["Podvinný mlýn", 1491, 5557, 192.2],
+  ["Nad Kolčavkou", 1198, 5462, 189.9],
+  ["Libeň", 840, 5673, 201.1],
+  ["Čuprova", 1127, 5068, 205.6],
+  ["Pod Krejcárkem", 228, 3598, 248],
+  ["Wilsonova east ramp", -1987, 3082, 204],
+  ["Wilsonova west ramp", -2016, 3084, 203.2],
+  ["Opera link", -2290, 2422, 209.9],
+  ["Bělehradská", -1880, 684, 197.1],
+  ["Závišova", -2119, 593, 196.2],
+  ["Na Folimance", -2283, 668, 195.7],
+  ["Kongresová", -2442, 287, 240.6],
+  ["Císařská louka", -3874, -887, 194.6],
+  ["Dvorecký most", -3814, -1043, 196.56],
+  ["Strakonická", -4158, -1923, 195.7],
+  ["Barrandov upper ramp", -4314, -2139, 208.65],
+  ["Barrandov lower ramp", -4324, -2122, 204],
+  ["Barrandov river deck", -4167, -2338, 203],
+  ["Hlubočepská", -4770, -2425, 201.7],
+  ["Dalejský potok", -5394, -2017, 214.2],
+  ["Pod Útesy", -5188, -1968, 211.3],
+  ["Ke Hřbitovu", -5079, -1927, 209.1],
+]) {
+  ray.set(new V(x, h + 1, -n), new V(0, -1, 0));
+  assert(
+    ray
+      .intersectObjects(surfaces, false)
+      .some((hit) => Math.abs(hit.point.y - h) < 0.4),
+    name + " missing deck",
+  );
+}
 function check(name, center, radius, tracks) {
   const candidates = structures.filter(
     (obj) =>
@@ -131,6 +167,8 @@ assert(
   ray.intersectObjects(structures.slice(0, tramStructures), false).length,
   "Missing Libeň tram bridge",
 );
+check("Smíchov footbridge", new V(-4142, 198, -405), 80, railLines);
+check("Barrandov ramps", new V(-4348, 195, 2174), 135, railLines);
 check("Upper viaduct", new V(-5369, 219, 2045), 13, railLines);
 check("Radlická", at(7854), 19, [route]);
 check("Footbridge", at(7885), 10, [route]);

@@ -1,3 +1,4 @@
+import { corridorBridges } from "./corridor.js";
 import * as T from "three";
 
 // IPR mosty 1000213, projected onto the route from Smíchov. The east
@@ -124,6 +125,8 @@ export function roadBridges(beam, mesh, lamps = []) {
     concrete = 0xaea99d,
     iron = 0x41545a,
     paint = 0xeee9d9;
+  // Share one vertex-colour mesh per city block across adjacent spans.
+  const surfaces = new Map();
   function deck(
     path,
     width,
@@ -132,20 +135,29 @@ export function roadBridges(beam, mesh, lamps = []) {
       depth = lanes ? 1.12 : 0.45,
       ends = [1, path.length - 2],
       piers,
+      abutments = piers ? [] : ends,
       metro = false,
       bottom = -14,
       tram = false,
+      sharedTram = false,
+      openEnds = 0,
+      merge = false,
+      opening,
     } = {},
   ) {
     const road = lanes > 0,
       laneWidth =
-        lanes === 6
-          ? 3.56
-          : lanes === 4
-            ? 3.4
-            : lanes === 3
-              ? 3.15
-              : Math.min(3.9, width - 0.65),
+        lanes === 8
+          ? 3.5
+          : lanes === 1
+            ? Math.min(3.8, width * 2 - 1.25)
+            : lanes === 6
+              ? 3.56
+              : lanes === 4
+                ? 3.4
+                : lanes === 3
+                  ? 3.15
+                  : Math.min(3.9, width - 0.65),
       curb = (laneWidth * lanes) / 2;
     const axis = path.map(([x, y, z]) => new T.Vector3(x, z, -y));
     const cross = axis.map((p, i) =>
@@ -186,6 +198,22 @@ export function roadBridges(beam, mesh, lamps = []) {
       };
       strip(-width, width, -depth, concrete);
       strip(-width, width, 0, road ? asphalt : 0xc2b7a3);
+      if (sharedTram) {
+        for (const x of [-1.76, 1.76]) {
+          for (const d of [-0.755, 0.755]) {
+            line(x + d, 0.046, 0.235, 0.034, 0x353330);
+            line(x + d, 0.074, 0.095, 0.032, 0xbabdb9);
+          }
+          line(x, 5.72, 0.035, 0.035, 0x373a38);
+        }
+        const poles = Math.ceil(axis[i].distanceTo(axis[i - 1]) / 31);
+        for (let j = 0; j < poles; j++) {
+          const wire = (x, y) => at(i - 1, x, y).lerp(at(i, x, y), j / poles);
+          for (const x of [-5.3, 5.3])
+            beam(wire(x, 0.1), wire(x, 6.1), 0.14, 0.14, iron);
+          beam(wire(-5.3, 5.77), wire(5.3, 5.77), 0.06, 0.06, iron);
+        }
+      }
       for (const f of [-1, 1]) {
         const x = f * (width - 0.14),
           side = f * width;
@@ -196,6 +224,13 @@ export function roadBridges(beam, mesh, lamps = []) {
           at(i, side, 0.14),
           at(i - 1, side, 0.14),
         );
+        // Continue the pavement across a slip-road merge without a fence.
+        if (
+          opening?.(i, f) ||
+          i > axis.length - 1 - openEnds ||
+          (merge && i >= 11 && i <= 13)
+        )
+          continue;
         line(x, 0.045, 0.32, 0.25, concrete);
         for (const y of [0.56, 1.14]) line(x, y, 0.078, 0.079, iron);
         for (let j = 0; j < n; j++) {
@@ -231,17 +266,25 @@ export function roadBridges(beam, mesh, lamps = []) {
           strip(x - 0.075, x + 0.075, 0.04, paint, k / n, (k + 1) / n);
       }
     }
+    const key = [
+      Math.floor(axis[0].x / 300),
+      Math.floor(axis[0].z / 300),
+    ].join();
+    if (!surfaces.has(key)) surfaces.set(key, { vertices: [], colors: [] });
+    const { vertices, colors } = surfaces.get(key);
     for (const [color, faces] of layers) {
-      const g = new T.BufferGeometry().setFromPoints(faces);
-      g.computeVertexNormals();
-      mesh(g, new T.MeshLambertMaterial({ color, side: T.DoubleSide }));
+      const c = new T.Color(color);
+      for (const v of faces) {
+        vertices.push(v.x, v.y, v.z);
+        colors.push(c.r, c.g, c.b);
+      }
     }
     if (piers) {
       for (const [i, x] of piers) {
         const top = metro ? -9 : -depth;
         const base = metro ? -53 : bottom;
-        for (const f of [-1, 1]) {
-          const offset = x + f * (metro ? 5.4 : 2.6);
+        for (const f of width < 6 ? [0] : [-1, 1]) {
+          const offset = x + f * (metro ? 5.4 : width > 12 ? 6.8 : 2.6);
           beam(
             at(i, offset, base),
             at(i, offset, top),
@@ -259,10 +302,10 @@ export function roadBridges(beam, mesh, lamps = []) {
             concrete,
           );
       }
-    } else
-      for (const i of ends) {
-        beam(at(i, -width, -5.7), at(i, width, -5.7), 1.2, 10.8, concrete);
-      }
+    }
+    for (const i of abutments) {
+      beam(at(i, -width, -5.7), at(i, width, -5.7), 1.2, 10.8, concrete);
+    }
     if (road)
       for (const [i, f] of piers
         ? piers.map(([i]) => [i, i % 2 ? 1 : -1])
@@ -270,6 +313,8 @@ export function roadBridges(beam, mesh, lamps = []) {
             [ends[0], 1],
             [ends[1], -1],
           ]) {
+        if (i > axis.length - 1 - openEnds || (merge && i >= 10 && i <= 13))
+          continue;
         const x = f * (width - 0.53);
         lamps.push([at(i, x * 0.65, 7.36), at(i, x * 0.65, 0.08), 7]);
         beam(at(i, x), at(i, x, 7.5), 0.17, 0.17, iron);
@@ -311,7 +356,7 @@ export function roadBridges(beam, mesh, lamps = []) {
   // Wilsonova and the northern approach to the magistrála, IPR 1000509.
   // Leave the curved Bolzanova tramway between the first two bents.
   const wilsonova = [
-    [-2093.7, 2845, 209.1],
+    [-2107.7, 2819, 209.59],
     [-2087.75, 2856, 209],
     [-2076, 2877, 209],
     [-2056.3, 2914, 208.3],
@@ -337,6 +382,7 @@ export function roadBridges(beam, mesh, lamps = []) {
     [-2007, 3576, 193.3],
   ];
   deck(wilsonova, 9.55, 4, {
+    merge: true,
     depth: 1.2,
     bottom: -17,
     piers: [
@@ -591,6 +637,18 @@ export function roadBridges(beam, mesh, lamps = []) {
     2,
     { depth: 0.65, ends: [1, 6] },
   );
+  corridorBridges(deck, beam);
+  const surfaceMaterial = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  for (const { vertices, colors } of surfaces.values()) {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    mesh(g, surfaceMaterial);
+  }
   return clearance;
 }
 
