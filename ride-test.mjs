@@ -17,6 +17,21 @@ try {
   await page.goto(new URL("./Semmering.html", import.meta.url).href);
   await page.waitForSelector("footer", { timeout: 60000 });
   assert.equal(await page.getAttribute("#seek", "max"), "18694");
+  assert.equal(await page.textContent("#service"), "S2 → S7 → S65");
+  assert.equal(await page.title(), "S2 → S7 → S65 · Prague Semmering");
+  async function checkTitle(service) {
+    const legs = {
+      S2: "Vysočany → Hlavní nádraží",
+      S7: "Hlavní nádraží → Smíchov",
+      S65: "Smíchov → Jinonice",
+    };
+    assert.equal(await page.textContent("#service"), service);
+    assert.equal(await page.textContent("h1"), legs[service]);
+    assert.equal(
+      await page.title(),
+      service + " · " + legs[service] + " · Prague Semmering",
+    );
+  }
   await page.click("#night");
   assert.equal(await page.getAttribute("#night", "aria-pressed"), "true");
   await page.click("#speed");
@@ -50,7 +65,7 @@ try {
     [6123, "S2"],
   ]) {
     await seek(d);
-    assert.equal(await page.textContent("#service"), service);
+    await checkTitle(service);
   }
   for (const d of [5183, 7820]) {
     await seek(d);
@@ -124,11 +139,12 @@ try {
       assert.equal(await page.inputValue("#seek"), String(target));
       if (target !== 15348) {
         const [from, to] = target === 6124 ? ["S2", "S7"] : ["S7", "S65"];
-        assert.equal(await page.textContent("#service"), from);
+        await checkTitle(from);
         await page.waitForFunction(
           (to) => document.getElementById("service").textContent === to,
           to,
         );
+        await checkTitle(to);
         assert.equal(await page.inputValue("#seek"), String(target));
       }
     }
@@ -142,7 +158,7 @@ try {
     () => +document.getElementById("seek").value < 100,
   );
   assert.equal(await page.textContent("#play"), "Pause");
-  assert.equal(await page.textContent("#service"), "S2");
+  await checkTitle("S2");
   await page.waitForSelector("#detail", { state: "hidden" });
   assert.deepEqual(errors, []);
   console.log("Offline ride and replay passed");

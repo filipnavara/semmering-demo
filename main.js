@@ -656,6 +656,11 @@ const cars = [railcar(scene, mesh, true), railcar(scene, mesh, false)];
 const electric = cityElefant(scene, mesh);
 const lightScene = nightLighting(scene, cars, lamps, electric.cars);
 const electricCenter = spacing + 6.3;
+const legs = {
+  S2: "Vysočany → Hlavní nádraží",
+  S7: "Hlavní nádraží → Smíchov",
+  S65: "Smíchov → Jinonice",
+};
 let line = "S65";
 function train(s, darkness) {
   const suburban = line !== "S65";
@@ -1086,7 +1091,11 @@ function tick(now) {
       : distance > central || (distance === central && !arriving)
         ? "S7"
         : "S2";
-  if ($("service").textContent !== line) $("service").textContent = line;
+  if (!preview && $("service").textContent !== line) {
+    $("service").textContent = line;
+    $("rideTitle").textContent = legs[line];
+    document.title = line + " · " + legs[line] + " · Prague Semmering";
+  }
   if (transfer && distance === smichov && playing) {
     const opacity =
       1 - T.MathUtils.smoothstep(Math.abs(hold - 1.25), 0.11, 0.55);
