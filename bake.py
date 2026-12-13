@@ -518,6 +518,7 @@ alt = np.where(
 verge = np.c_[xy[:, 0], alt, -xy[:, 1]]
 streets.nusle_underpass(grid, base)
 streets.zvahov_underpass(grid, base)
+streets.vysehrad_crossings(grid, base)
 streets.wilsonova_underpass(grid, base)
 for name, data in [
     ("city", blob),

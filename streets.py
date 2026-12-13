@@ -108,7 +108,7 @@ def bake_liben(root):
     return sh.LineString(np.c_[mid, y]).buffer(4, cap_style="flat")
 
 
-def markings(tile):
+def markings(tile, origin):
     # Palette indices correspond to the render layers in streets.js.
     for key, style in [
         ("pavement", 1),
@@ -181,7 +181,17 @@ def markings(tile):
     for e in tile["rails"]:
         if e["kind"] != "tram" or elevated(tile, e):
             continue
-        line = sh.LineString(e["pts"])
+        # Tile cuts are on the centreline. Extend the tangent before
+        # offsetting so both rail heads reach the clipping plane.
+        points = np.array(e["pts"], dtype=float)
+        for end, near in ((0, 1), (-1, -2)):
+            edge = np.abs(np.abs(points[end] - origin - 125) - 125)
+            if edge.min() < 0.03:
+                delta = points[end] - points[near]
+                run = abs(delta[edge.argmin()])
+                if run > 0.001:
+                    points[end] += delta * min(1 / run, 4 / np.linalg.norm(delta))
+        line = sh.LineString(points)
         for sign in (-1, 1):
             rail = sh.offset_curve(line, sign * 0.755)
             yield 6, sh.buffer(rail, 0.153, cap_style="flat")
@@ -247,6 +257,68 @@ def wilsonova_trams():
     ]
 
 
+# East, north, lower route direction and rail level at the three crossings.
+VYSEHRAD = json.loads(Path(__file__).with_name("vysehrad-sites.json").read_text())
+
+
+def vysehrad_crossings(grid, base, paving=False):
+    """Keep the Botič bed and the tram street on independent levels."""
+    for name, (x, y, a, b, _) in VYSEHRAD.items():
+        u, v = np.rint(([x, y] - np.asarray(base)) * 62 / 250).astype(int)
+        j, i = np.mgrid[v-14:v+15, u-14:u+15]
+        dx = base[0] + i * 250 / 62 - x
+        dy = base[1] + j * 250 / 62 - y
+        s, t = a * dx + b * dy, a * dy - b * dx
+        if name == "stream":
+            # The mapped road, stripes and both pairs of tram rails must
+            # follow the same grade all the way across IPR span 1000368.
+            deck = (s > 10) & (s < 38) & (abs(t) < 17)
+            grade = 194.72 - .006 * t
+            grid[j[deck], i[deck]] = grade[deck]
+            if paving:
+                continue
+            mask = (s > -11) & (s < 40) & (abs(t + 1.8) < 8.5)
+            level = 189.93
+        elif name == "stairs":
+            if paving:
+                continue
+            mask = (s > -18) & (s < 17) & (abs(t) < 6.4)
+            level = np.interp(s, [-18, -10, 9, 17], [194.9, 191.8, 191.8, 194.3])
+        else:
+            if paving:
+                continue
+            mask = (s > -17) & (s < 14) & (abs(t) < 9.4)
+            level = np.interp(s, [-17, -11, 9, 14], [192.65, 192.25, 192.29, 193.55])
+        grid[j[mask], i[mask]] = np.minimum(grid[j, i], level)[mask]
+
+
+def passage_outline(name, low, high, width):
+    x, y, a, b, _ = VYSEHRAD[name]
+    return sh.Polygon([(x + s*a - t*b, y + s*b + t*a)
+                       for s, t in [(low, -width), (high, -width),
+                                    (high, width), (low, width)]])
+
+
+def sekaninova(items, origin):
+    # The source road polygons end on skew bridge seams. Connect both
+    # kerb lines through the junction and clip the pavement to their edges.
+    x, y, a, b, _ = VYSEHRAD["stream"]
+    if np.linalg.norm(origin + 125 - [x, y]) > 195:
+        return items
+    def point(s, t):
+        return x + a*s - b*t, y + b*s + a*t
+
+    patch = passage_outline("stream", 13, 35, 10)
+    sections = [(-10, 18.9, 33.8), (-8, 18.6, 32.6), (-6, 18.3, 31.5),
+                (-4, 18.0, 30.4), (-2, 17.7, 29.5), (0, 17.4, 28.7),
+                (2, 17.2, 28.0), (4, 16.9, 27.4), (6, 16.7, 26.9),
+                (8, 16.6, 26.5), (10, 16.4, 26.2)]
+    asphalt = sh.Polygon([point(left, t) for t, left, _ in sections] +
+                         [point(right, t) for t, _, right in reversed(sections)])
+    return [(style, shape.difference(patch) if style in (1, 2, 3) else shape)
+            for style, shape in items] + [(3, asphalt), (1, patch.difference(asphalt))]
+
+
 def zvahov_underpass(grid, base):
     """Keep the Nad Zlíchovem access road below both tracks at km 15.23."""
     x, y = np.rint(([-4615.19, -1627.82] - np.asarray(base)) * 62 / 250).astype(int)
@@ -289,6 +361,9 @@ def build(root):
         )
         / 100
     )
+    vysehrad_crossings(heights, base, paving=True)
+    passages = sh.union_all([passage_outline("stairs", -16, 17, 2.45),
+                             passage_outline("cycle", -17, 12, 5.3)])
     tree = cKDTree(np.array(world["route"] + world["north"])[:, [0, 2]] * [1, -1])
     roof = np.vstack(
         [
@@ -369,12 +444,14 @@ def build(root):
         t = json.load(
             open(root / f"public/data/praha_now/tiles/{i + 35}_{j + 37}.json")
         )
-        items = list(markings(t))
+        items = sekaninova(list(markings(t, origin)), origin)
         nearby = [link for link in links if link.distance(sh.Point(origin + 125)) < 180]
         if nearby:
             roads = sh.union_all([shape for style, shape in items if style == 3])
             extra = sh.union_all(nearby).difference(roads)
             items.extend((3, part) for part in sh.get_parts(extra) if part.area > 0.01)
+        if passages.distance(sh.Point(origin + 125)) < 180:
+            items = [(style, shape.difference(passages)) for style, shape in items]
         if underpass.distance(sh.Point(origin + 125)) < 180:
             items = [(style, shape.difference(underpass)) for style, shape in items]
         if station_mask.distance(sh.Point(origin + 125)) < 180:

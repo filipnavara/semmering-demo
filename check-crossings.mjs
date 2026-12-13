@@ -79,8 +79,58 @@ const surfaces = structures
   .filter((o) => o.geometry.attributes.color);
 // Probe the overlapping metre of asphalt at each end against the baked
 // street itself, so a valid deck suspended above a missing tile fails.
-const lookup = streetIndex(gunzipSync(readFileSync("public/streets.bin")));
+const streetData = gunzipSync(readFileSync("public/streets.bin"));
+const lookup = streetIndex(streetData);
 const streetAt = (x, n) => lookup(x, n, pavement({ x, z: -n }));
+import { vysehradCrossings } from "./vysehrad.js";
+import sites from "./vysehrad-sites.json" with { type: "json" };
+function checkVysehrad() {
+  const first = structures.length;
+  vysehradCrossings(beam);
+  const parts = structures.splice(first);
+  for (const [name, [x, n, a, b, h]] of Object.entries(sites)) {
+    const p = (s, t, y) => new V(x + a * s - b * t, y, -n - b * s - a * t);
+    const [floor, paths] = {
+      stairs: [192.56, [-1.4, 0, 1.4]],
+      stream: [190.54, [-2, 0]],
+      cycle: [192.68, [-3.3, 0, 1.8]],
+    }[name];
+    for (const t of paths)
+      for (let s = -7.75; s <= (name === "stream" ? 34 : 7.75); s += 0.5) {
+        const label = name + " s=" + s + " t=" + t;
+        assert(pavement(p(s, t, 0)) < floor, label + " terrain");
+        ray.set(p(s, t, floor + 0.35), new V(0, -1, 0));
+        const surface = ray.intersectObjects(parts, false)[0]?.point.y;
+        assert(Math.abs(surface - floor) < 0.06, label + " floor " + surface);
+        if (s > 8 && s < 13) continue;
+        ray.set(p(s, t, floor + 0.1), up);
+        const roof = ray.intersectObjects(parts, false)[0]?.point.y;
+        assert(roof > floor + 2.35 && roof < h, label + " headroom " + roof);
+        if (s > 13)
+          assert(Math.abs(roof - 194.02) < 0.05, label + " street slab");
+      }
+    if (name !== "stream") continue;
+    for (let t = -14; t <= 14; t += 0.5)
+      for (const d of [0, 3.3, 5]) {
+        const v = p(19.45 - 0.122 * t + d, t, 0);
+        const y = streetAt(v.x, -v.z);
+        assert(
+          Math.abs(y - (194.75 - 0.006 * t)) < 0.07,
+          "Botič grade " + [t, d, y],
+        );
+      }
+    // Follow the four rail grooves across the map tile seam.
+    const groove = streetIndex(streetData, 6);
+    for (let t = 19; t <= 25; t += 0.1)
+      for (const s of [17.6 - 0.046 * (t - 23.43), 20.82 - 0.047 * (t - 20.74)])
+        for (const d of [-0.755, 0.755]) {
+          const v = p(s + d, t, 0);
+          const y = groove(v.x, -v.z, 194.6);
+          assert(Math.abs(y - 194.6) < 0.2, "Botič tram " + [t, s, d, y]);
+        }
+  }
+}
+checkVysehrad();
 for (const [x, n] of [
   ...[-9, -5, -2, 2, 5, 9].map((d) => {
     const p = stationPoint(2649, 1.15 + d, 210);

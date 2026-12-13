@@ -1,6 +1,6 @@
 // Plan coordinates are metres east and north, y is elevation. Index
 // individual triangles: an XY query may hit both a road and a flyover.
-export function streetIndex(data) {
+export function streetIndex(data, layer = 3) {
   const size = 12,
     cells = new Map();
   const key = (x, n) => x * 65536 + n;
@@ -12,7 +12,7 @@ export function streetIndex(data) {
     const start = i + 12;
     i = start + 7 * count;
     for (let j = 0; j < count; j += 3) {
-      if (data[start + 6 * count + j] !== 3) continue;
+      if (data[start + 6 * count + j] !== layer) continue;
       const k = start + j * 6;
       const x = u + data.readInt16LE(k) / 100,
         n = v + data.readInt16LE(k + 2) / 100;

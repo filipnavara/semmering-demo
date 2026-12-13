@@ -1,3 +1,4 @@
+import { vysehradCrossings, byPassage } from "./vysehrad.js";
 import { clearModern, modernLandmarks } from "./modern.js";
 import * as zvahov from "./zvahov.js";
 import { gradeWilsonova } from "./wilsonova.js";
@@ -382,7 +383,7 @@ const bridgeClearance = roadBridges(
   mesh,
   lamps,
   roadLevel(heights, w, base, step),
-).concat(zlichov(beam, mesh));
+).concat(zlichov(beam, mesh), vysehradCrossings(beam, lamps));
 // Keep trees off the exposed tram curve between Wilsonova and the
 // railway subway, including the low approach beneath the slip road.
 const bolzanova = new T.CatmullRomCurve3(
@@ -669,7 +670,7 @@ const plant = new T.MeshLambertMaterial({
   vertexColors: true,
 });
 for (const [x, y, z] of verge) {
-  if (zvahov.inCut(x, z)) continue;
+  if (zvahov.inCut(x, z) || byPassage(x, z)) continue;
   const r = rand(),
     h = 0.21 + rand() * 0.52;
   const q = new T.Quaternion().setFromAxisAngle(up, rand() * 6.28);

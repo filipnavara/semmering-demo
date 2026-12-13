@@ -78,3 +78,9 @@ Run `node check-crossings.mjs` to check representative deck heights and rail cle
 ### Praha-Žvahov, 15.23 km
 
 The residential link towards Nad Zlíchovem passes beneath both railway tracks. The bridge tags are on the rails, so a survey of road bridges alone misses it. The model uses a common deck with skew abutments and estimates the road grade from the approaches. The signs show the mapped 3.5 m vehicle limit. The crossing test follows three paths along the baked street at half-metre intervals and checks continuity, grade, overhead coverage and clearance.
+
+### Vyšehrad, 8.98–9.25 km
+
+The pedestrian subway towards Ostrčilovo náměstí, the Botič channel and the shared pedestrian and cycle crossing towards Na Slupi all pass under three tracks. The first is mapped as a tunnel on the footway. IPR spans 1000365 and 1000382 cover the other two. The train reaches them just before the displayed 9.02, 9.11 and 9.29 km views.
+
+At Botič, the street and both tram tracks cross the stream on a second deck (1000368). Drape all paving and rails on a separate copy of the height grid graded across this deck. Cutting that grid down to the stream bed would pull the road down with it. Extend tile-cut tram centrelines before offsetting the individual rails, then clip to the tile. The crossing test checks the baked street grade and all four grooves across the tile boundary, as well as floors and headroom beneath the decks. Grades, stairs and deck details are estimates.
