@@ -324,6 +324,13 @@ def build(root):
         return (-2121.4 + (s - 2793.4) * .5 + d * 2 / np.sqrt(5),
                 s - d / np.sqrt(5))
 
+    # A service road drops under both carriageways. Exclude its old
+    # terrain copy and the upper road markings from the cutting.
+    access = json.loads(Path(__file__).with_name("wilsonova-access.json").read_text())
+    def ribbon(key, width):
+        return sh.LineString(np.asarray(access[key])[:, :2]).buffer(width, cap_style="flat")
+    underpass = sh.union_all([ribbon("service", 4.1), ribbon("west", 5.95),
+                              ribbon("east", 5.95)])
     station_mask = sh.union_all([
         sh.Polygon([station(s, d) for s, d in outline])
         for outline in [
@@ -352,6 +359,8 @@ def build(root):
             roads = sh.union_all([shape for style, shape in items if style == 3])
             extra = sh.union_all(nearby).difference(roads)
             items.extend((3, part) for part in sh.get_parts(extra) if part.area > 0.01)
+        if underpass.distance(sh.Point(origin + 125)) < 180:
+            items = [(style, shape.difference(underpass)) for style, shape in items]
         if station_mask.distance(sh.Point(origin + 125)) < 180:
             items = [(style, shape if style in (4, 6, 7) else shape.difference(station_mask))
                      for style, shape in items]

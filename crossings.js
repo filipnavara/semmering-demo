@@ -1,5 +1,10 @@
 import landingPlans from "./landings.json" with { type: "json" };
-import { transverse, forecourt, stationJoint } from "./wilsonova.js";
+import {
+  transverse,
+  forecourt,
+  stationJoint,
+  serviceUnderpass,
+} from "./wilsonova.js";
 import { corridorBridges } from "./corridor.js";
 import * as T from "three";
 
@@ -242,7 +247,10 @@ export function roadBridges(
       if (!layers.has(color)) layers.set(color, []);
       layers.get(color).push(a, b, c, a, c, d);
     };
-    if (merge) forecourt(panel, beam, lamps, clearance, level);
+    if (merge) {
+      forecourt(panel, beam, lamps, clearance, level);
+      serviceUnderpass(panel, beam, lamps, clearance);
+    }
     // Feather the last few metres into the actual pavement across
     // the whole carriageway, including the shoulders. Close exposed edges.
     for (const { i, dir, rows, shift, scale, median } of approaches) {

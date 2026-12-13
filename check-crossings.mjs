@@ -102,6 +102,66 @@ for (const [x, n] of [
 
   assert(gap < 0.15, "road join " + x + "," + n + " misses pavement");
 }
+// A connected upper road can still bury a lower one. Walk the lower
+// centreline and both wheel paths, counting separate roofs in order.
+function checkUnderpass(path, bores, minHeight) {
+  const points = path.map(([x, n, h]) => new V(x, h, -n));
+  let count = 0,
+    under = false,
+    minimum = Infinity;
+  const down = new V(0, -1, 0);
+  const parts = structures.slice(roadStart);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i],
+      side = b.clone().sub(a).cross(up).normalize();
+    const steps = Math.ceil(a.distanceTo(b) * 2);
+    for (let j = 0; j < steps; j++)
+      for (const d of [0, -1.45, 1.45]) {
+        const p = a
+          .clone()
+          .lerp(b, (j + 0.5) / steps)
+          .addScaledVector(side, d);
+        ray.set(p.clone().addScaledVector(up, 0.4), down);
+        const floor = ray.intersectObjects(surfaces, false)[0];
+        assert(
+          floor && Math.abs(floor.point.y - p.y) < 0.2,
+          "Missing underpass floor at " + p.toArray(),
+        );
+        assert(
+          pavement(p) < floor.point.y,
+          "Terrain intrudes into underpass at " + p.toArray(),
+        );
+        const street = streetAt(p.x, -p.z);
+        assert(
+          street === undefined || street < floor.point.y + 0.05,
+          "Duplicate street in underpass",
+        );
+        ray.set(floor.point.clone().addScaledVector(up, 0.1), up);
+        const roof = ray.intersectObjects(parts, false)[0];
+        if (roof) minimum = Math.min(minimum, roof.distance + 0.1);
+        if (d === 0) {
+          if (roof && !under) count++;
+          under = Boolean(roof);
+        }
+      }
+  }
+  assert.equal(count, bores, "Wrong number of underpass roofs");
+  assert(minimum >= minHeight, "Insufficient underpass clearance");
+  console.log(
+    "Wilsonova service road",
+    count,
+    "spans, minimum headroom",
+    minimum.toFixed(2),
+    "m",
+  );
+}
+checkUnderpass(
+  JSON.parse(readFileSync("wilsonova-access.json")).service,
+  2,
+  2.5,
+);
+
 // Exercise both sides of each transverse joint and the lanes between
 // them. Ground-level street samples alone miss holes in a raised ramp.
 const asphalt = (q) => {

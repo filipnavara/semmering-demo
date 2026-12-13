@@ -1,3 +1,4 @@
+import access from "./wilsonova-access.json" with { type: "json" };
 import * as T from "three";
 
 // [east, north, deck height] in metres. The splice points follow mapped
@@ -108,6 +109,9 @@ export function corridorBridges(deck, beam) {
     [1, 3, 4, 5, 6],
     { elevatedEnd: true, squareEnd: true },
   );
+  // Level 1 of the Wilsonova road profile over the station service loop.
+  deck(access.west, 6.12, 3, { depth: 0.61, ends: [2, 5] });
+  deck(access.east, 6.12, 3, { depth: 0.61, ends: [3, 9] });
   // Curved station access alongside the Opera.
   viaduct(
     [

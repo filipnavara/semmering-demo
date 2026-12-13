@@ -1,3 +1,4 @@
+import access from "./wilsonova-access.json" with { type: "json" };
 import * as T from "three";
 
 // A transverse section through the station forecourt. s follows the street
@@ -177,6 +178,7 @@ export function forecourt(panel, beam, lamps, clearance, level) {
 // The 4 m terrain grid rounds the top of the cut into the descending
 // slip roads. Trim only the upper bank, leaving the tramway below intact.
 export function gradeWilsonova(heights, w, base, step) {
+  gradeAccess(heights, w, base, step);
   for (
     let j = Math.floor((2750 - base[1]) / step);
     j * step + base[1] < 2915;
@@ -201,6 +203,138 @@ export function gradeWilsonova(heights, w, base, step) {
       else continue;
       const k = j * w + i;
       heights[k] = Math.min(heights[k], Math.round(ceiling * 100));
+    }
+  }
+}
+
+// Station access at km 6.30. Preserve the mapped open slot between
+// the two bores. Only lower terrain within reach of the curved cut.
+function gradeAccess(heights, w, base, step) {
+  const radius = 2.6 + step * Math.SQRT2;
+  for (let i = 1; i < access.service.length; i++) {
+    const [x, n, h] = access.service[i - 1],
+      [X, N, H] = access.service[i];
+    const dx = X - x,
+      dn = N - n,
+      len2 = dx * dx + dn * dn;
+    const lo = (v, b) => Math.floor((v - radius - b) / step);
+    for (
+      let j = lo(Math.min(n, N), base[1]);
+      base[1] + step * j <= Math.max(n, N) + radius;
+      j++
+    ) {
+      for (
+        let k = lo(Math.min(x, X), base[0]);
+        base[0] + step * k <= Math.max(x, X) + radius;
+        k++
+      ) {
+        const u = base[0] + k * step - x,
+          v = base[1] + j * step - n;
+        const t = T.MathUtils.clamp((u * dx + v * dn) / len2, 0, 1);
+        const distance = Math.hypot(u - t * dx, v - t * dn);
+        if (distance > radius) continue;
+        const floor = T.MathUtils.lerp(h, H, t);
+        const y = floor - 0.36 + Math.max(0, distance - 3.1) * 0.32;
+        heights[j * w + k] = Math.min(heights[j * w + k], Math.floor(y * 100));
+      }
+    }
+  }
+}
+
+export function serviceUnderpass(panel, beam, lamps, clearance) {
+  const path = access.service.map(([x, n, y]) => new T.Vector3(x, y, -n));
+  for (let n = 2450; n <= 2510; n += 2.7) {
+    const x = -2234 + 0.39 * (n - 2478);
+    const p = new T.Vector3(
+      x - 0.6,
+      n < 2478 ? 210.35 - (2478 - n) * 0.005 : 210.35,
+      -n,
+    );
+    beam(p, p.clone().add(new T.Vector3(-4.4, 0, -1.72)), 0.1, 0.022, 0xdedbcf);
+  }
+  const right = path.map((p, i) =>
+    path[Math.min(i + 1, path.length - 1)]
+      .clone()
+      .sub(path[Math.max(0, i - 1)])
+      .cross(new T.Vector3(0, 1, 0))
+      .normalize(),
+  );
+  const at = (i, x, y = 0) =>
+    path[i]
+      .clone()
+      .addScaledVector(right[i], x)
+      .add(new T.Vector3(0, y, 0));
+  for (let i = 1; i < path.length; i++) {
+    const covered = (i >= 8 && i <= 10) || (i >= 12 && i <= 14);
+    const strip = (a, b, h, c) =>
+      panel(c, at(i - 1, a, h), at(i - 1, b, h), at(i, b, h), at(i, a, h));
+    const width = 2.45;
+    const start = path[i - 1],
+      end = path[i],
+      count = Math.ceil(start.distanceTo(end) / 2);
+    strip(-width, width, 0, covered ? 0x393e42 : 0x5b5e61);
+    for (let j = 0; j < count; j++)
+      clearance.push(
+        start
+          .clone()
+          .lerp(end, j / count)
+          .toArray(),
+      );
+    for (const f of [-1, 1]) {
+      strip(f * 1.83, f * 1.94, 0.035, 0xeee9d9);
+      strip(f * 2.08, f * width, 0.12, 0xbab5a8);
+      beam(
+        at(i - 1, f * 2.08, 0.06),
+        at(i, f * 2.08, 0.06),
+        0.1,
+        0.13,
+        0xa9a299,
+      );
+      const edge = (j, d = 0) =>
+        at(
+          j,
+          f * (width + d),
+          Math.max(0.15, (f === 1 && j >= 13 ? 210.38 : 209.54) - path[j].y),
+        );
+      panel(
+        covered ? 0x77756f : 0xaaa79c,
+        at(i - 1, f * width, -0.1),
+        at(i, f * width, -0.1),
+        edge(i),
+        edge(i - 1),
+      );
+      panel(0xbcb5a6, edge(i - 1), edge(i), edge(i, 0.48), edge(i - 1, 0.48));
+      if (f === 1 && i >= 14) {
+        // The forecourt is the roof of the neighbouring garage. Carry
+        // the pavement up to the coping, above the uneven ground mesh.
+        const lot = (j) => {
+          const n = -path[j].z;
+          return new T.Vector3(-2234 + 0.39 * (n - 2478), 210.31, -n);
+        };
+        const rim = (j) => edge(j, 0.4).setY(210.31);
+        panel(0x636468, rim(i - 1), rim(i), lot(i), lot(i - 1));
+        const base = (p) => p.clone().setY(206);
+        panel(0x98948c, lot(i - 1), lot(i), base(lot(i)), base(lot(i - 1)));
+        if (i === 14) {
+          const a = new T.Vector3(-2262.6, 210.09, -2441),
+            b = new T.Vector3(-2249, 210.09, -2441);
+          panel(0x636468, a, b, lot(13), rim(13));
+        }
+      }
+      if (!covered) {
+        const a = edge(i - 1, 0.2),
+          b = edge(i, 0.2);
+        const up = new T.Vector3(0, 0.92, 0);
+        beam(a.clone().add(up), b.clone().add(up), 0.07, 0.08, 0x43545a);
+        for (let j = 0; j < count; j++) {
+          const p = a.clone().lerp(b, j / count);
+          beam(p, p.clone().add(up), 0.075, 0.075, 0x43545a);
+        }
+      }
+    }
+    if (covered) {
+      const light = start.clone().lerp(end, 0.5);
+      lamps.push([light.clone().setY(209), light, 3]);
     }
   }
 }
