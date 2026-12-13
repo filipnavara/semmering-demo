@@ -11,10 +11,14 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 You can start as soon as the controls appear. The viaduct preview and Vysočany load first. Roads, buildings, landmarks and the sharper terrain texture fill in while you ride. If you skip ahead, the loader prioritizes the new location.
 
 - Space toggles playback. The speed button cycles through 1×, 2×, 3× and 6×.
-- C cycles through Chase, Cab, Aerial and Scenic. Drag to turn, scroll to zoom, double-click to reset the view.
-- Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha hlavní nádraží, Praha-Smíchov and Praha-Žvahov. Aerial and Scenic fly over both tunnels with a live magnified cutaway of the train. Chase temporarily switches to Cab. Press C in a tunnel to cycle through Cab, Aerial and Scenic.
+- C cycles through Chase, Cab, Aerial, Scenic and Trackside. Press **T** to go straight to Trackside. Drag to turn, scroll to zoom, double-click to reset the view.
+- Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha hlavní nádraží, Praha-Smíchov and Praha-Žvahov. Aerial, Scenic and Trackside stay above both tunnels with a live magnified cutaway of the train. Chase temporarily switches to Cab. Press C in a tunnel to cycle through Cab, Aerial and Scenic.
 - Use the moon button or press **N** to switch between daylight and night at any point in the ride.
-- Sound is synthesized and initially muted.
+- Press **M** or use the speaker button to enable sound. The browser synthesizes electric and diesel traction, wheel impacts, passing traffic, braking, bridge resonance and tunnel reverb. Approaching stations trigger a chime and, when a local Czech speech voice is available, a spoken announcement.
+
+## Passing trains
+
+Trackside uses fixed cameras that pan from the approaching cab to the departing tail. Try 1× speed near 1.4 km to meet another CityElefant, 2.93 km for the express and 13.69 km to see a freight train pass under the lower viaduct. The other trains follow surveyed rails on a simulated timetable. Their positions follow playback, including pauses, station dwells and seeking.
 
 ## Trains and transfers
 
@@ -44,7 +48,7 @@ Use Node.js 22.12+ and npm. Run `npm ci`, then `npm run dev`. Use `npm run build
 
 Pushes to `main` run the geometry checks and deploy the web build through GitHub Actions. Run `npm run standalone` before committing a changed offline copy.
 
-Run `node check-crossings.mjs` to check bridge headroom and pier clearance along the route, plus window placement. Run `node check-river.mjs` to verify that all three approach tracks and the paired river tracks fit on the bridge deck. With Google Chrome installed, run `node ride-test.mjs` after the standalone build for a full offline trip and replay test. `node check.mjs intro 0 2780 4200 6124 7224 9874 10778 13698 14358 15348 18694` saves sample screenshots in /tmp.
+Run `node check-crossings.mjs` to check bridge headroom and pier clearance along the route, plus window placement. Run `node check-traffic.mjs` for traffic path continuity and clearance. Run `node check-river.mjs` to verify that all three approach tracks and the paired river tracks fit on the bridge deck. With Google Chrome installed, run `node ride-test.mjs` after the standalone build for a full offline trip and replay test. `node check.mjs intro 0 2780 4200 6124 7224 9874 10778 13698 14358 15348 18694` saves sample screenshots in /tmp.
 
 ## Geography and limits
 

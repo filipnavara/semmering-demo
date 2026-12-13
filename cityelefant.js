@@ -9,7 +9,11 @@ const blue = 0x164477,
   rubber = 0x202a34,
   steel = 0x66707a,
   yellow = 0xf5c437;
-export function cityElefant(scene, mesh) {
+export function cityElefant(
+  scene,
+  mesh,
+  destinations = ["S2  Praha hl.n.", "S7  Beroun"],
+) {
   const displays = [];
   const cars = [471, 71, 971].map((type) => {
     const power = type === 471,
@@ -24,7 +28,7 @@ export function cityElefant(scene, mesh) {
       return label;
     }
     function display(x, y, z, rotation) {
-      const labels = ["S2  Praha hl.n.", "S7  Beroun"].map((text) => {
+      const labels = destinations.map((text) => {
         const label = sign(
           text,
           x,

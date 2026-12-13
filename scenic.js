@@ -74,7 +74,12 @@ export function flightPlanner(heights, w, step, base) {
       return { eye, target };
     };
   }
-  return { buildings, mark, plan };
+  return {
+    buildings,
+    mark,
+    plan,
+    height: (x, z) => roof[row(z) * w + col(x)] / 100,
+  };
 }
 
 // Pan alongside the spans, holding a wide enough shot to see the arches
@@ -179,4 +184,114 @@ export function museumTour(d, eye, target, aspect) {
     eye.lerp(target, -widen * (0.8 / aspect - 1));
   }
   return weight;
+}
+
+// A fixed tripod for each pass. Check both shoulders of the railway for a
+// clear sightline to the train on approach, at the camera and on departure.
+export function trackside(pos, smichov, end, height) {
+  const special = [
+    // camera chainage, lateral distance, height
+    [62, 3.55, 2.85],
+    [1385, 40, 13],
+    [2910, 60, 28],
+    [6156, 3.35, 2.72],
+    [7360, -94, 149],
+    [9105, 47, 21],
+    [9900, -84, 22],
+    [10815, -3.65, 3.25],
+    [13688, -82, 18],
+    [14340, -86, 17],
+    [15378, 4.2, 2.6],
+    [18723, -4, 2.65],
+  ];
+  const sites = [];
+  function append(endAt, step, underground = false) {
+    const from = sites.at(-1)?.end ?? 0;
+    const count = Math.ceil((endAt - from) / step);
+    const length = (endAt - from) / count;
+    for (let i = 0; i < count; i++) {
+      const start = from + i * length,
+        finish = start + length;
+      const shot = special.find(
+        ([d]) => d >= start && (d < finish || finish >= end - 0.01),
+      );
+      const anchor = shot?.[0] ?? Math.round(start + 0.5 * length);
+      sites.push({ end: finish, anchor, shot, underground });
+    }
+  }
+  append(1260, 210);
+  append(1510, 250);
+  append(2790, 215);
+  append(3040, 250);
+  append(3735, 210);
+  append(5182, 410, true);
+  append(6010, 210);
+  append(6250, 240);
+  append(6532, 160);
+  append(7819, 400, true);
+  append(9780, 212);
+  append(10000, 220);
+  append(10665, 210);
+  append(10872, 207);
+  append(13578, 177);
+  append(13810, 232);
+  append(14235, 177);
+  append(14460, 225);
+  append(15245, 177);
+  append(15443, 198);
+  append(end, 177);
+  const point = (d, x = 0, y = 0) => pos(d - smichov, x, y);
+  function choose(anchor, index) {
+    const first = index % 2 ? 1 : -1;
+    let best,
+      score = Infinity;
+    for (const side of [first, -first]) {
+      for (const width of [index % 3 === 0 ? 10 : 17, 26]) {
+        const eye = point(anchor, side * width, 3.35);
+        let rise = 0;
+        for (const offset of [-83, -46, -22, 0, 22, 46, 83]) {
+          const focus = point(anchor + offset, 0, 2.8);
+          for (let j = 2; j <= 20; j++) {
+            const t = j / 20;
+            const x = focus.x + (eye.x - focus.x) * t,
+              z = focus.z + (eye.z - focus.z) * t;
+            rise = Math.max(
+              rise,
+              (height(x, z) + 0.9 - focus.y) / t + focus.y - eye.y,
+            );
+          }
+        }
+        const cost = rise + (width === 26 ? 3 : 0) + (side === first ? 0 : 1);
+        if (cost < score) {
+          score = cost;
+          eye.y += Math.min(50, rise);
+          best = eye;
+        }
+      }
+    }
+    return best;
+  }
+  return (distance, middle, suburban) => {
+    const index = sites.findIndex((site) => site.end >= distance);
+    const site = sites[index < 0 ? sites.length - 1 : index];
+    const { anchor, shot, underground } = site;
+    if (!site.eye)
+      site.eye = shot
+        ? point(...shot)
+        : underground
+          ? point(anchor, index % 2 ? 89 : -89, 158)
+          : choose(anchor, index);
+    const center = middle + smichov;
+    // Follow the leading cab in, let the carriages run through the frame,
+    // then follow the tail out. The camera itself stays planted.
+    const lead = suburban ? 21 : 8;
+    const watch = center + lead * Math.tanh((anchor - center) / (lead * 2.6));
+    const viaduct = anchor === 13688 || anchor === 14340;
+    const target = point(
+      watch,
+      0,
+      underground ? 34 : viaduct ? -5 : suburban ? 2.86 : 2.33,
+    );
+    return { eye: site.eye.clone(), target };
+  };
 }

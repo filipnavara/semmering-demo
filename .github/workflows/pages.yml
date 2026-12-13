@@ -24,7 +24,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node check-crossings.mjs && node check-river.mjs
+      - run: node check-crossings.mjs && node check-river.mjs && node check-traffic.mjs
       - run: npm run build -- --base ./
       - run: cp LICENSE THREE-LICENSE.txt VYSEHRAD.md FANTOVA.md KARLIN.md dist/
       - uses: actions/upload-pages-artifact@v5

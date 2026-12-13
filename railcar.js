@@ -101,7 +101,7 @@ export function coach(scene, mesh, litLength = 4.2) {
     });
     mesh(mergeGeometries(parts), enamel, root);
     const windowMaterial = glazing(litLength);
-    mesh(mergeGeometries(panes), windowMaterial, root, false);
+    if (panes.length) mesh(mergeGeometries(panes), windowMaterial, root, false);
     root.userData.light = windowMaterial.userData.light;
     scene.add(root);
     return root;

@@ -1,8 +1,16 @@
+import { railAudio } from "./sound.js";
+import { traffic } from "./traffic.js";
 import { cityElefant, spacing } from "./cityelefant.js";
 import { terrain } from "./terrain.js";
 import { placeMuseum, clearMuseum } from "./museum.js";
 import { placeMemorial, clearMemorial } from "./memorial.js";
-import { flightPlanner, spans, ridgeTour, museumTour } from "./scenic.js";
+import {
+  flightPlanner,
+  trackside,
+  spans,
+  ridgeTour,
+  museumTour,
+} from "./scenic.js";
 import { hillside } from "./hillside.js";
 import { northApproach } from "./north.js";
 import { night, nightLighting } from "./night.js";
@@ -652,6 +660,7 @@ for (const [start, x] of [
     unit.lookAt(pos(d + 5, x, 0.46));
   }
 }
+const moveTraffic = traffic(scene, mesh, trackLines, stops);
 const cars = [railcar(scene, mesh, true), railcar(scene, mesh, false)];
 const electric = cityElefant(scene, mesh);
 const lightScene = nightLighting(scene, cars, lamps, electric.cars);
@@ -718,10 +727,10 @@ let preview = true,
   zoom = 1,
   drag = null;
 let audio,
-  gain,
-  engine,
   enabled = false;
 function sound() {
+  $("sound").setAttribute("aria-pressed", String(enabled));
+  $("sound").title = enabled ? "Mute sound (M)" : "Enable sound (M)";
   $("sound").innerHTML = icon(
     "M3 9v6h4l5 4V5L7 9z" +
       (enabled ? "M16 8q4 4 0 8M19 5q7 7 0 14" : "M16 10l5 5m0-5-5 5"),
@@ -731,33 +740,13 @@ sound();
 $("sound").onclick = () => {
   enabled = !enabled;
   sound();
-  if (!audio) {
-    audio = new AudioContext();
-    gain = audio.createGain();
-    gain.gain.value = 0;
-    gain.connect(audio.destination);
-    engine = audio.createOscillator();
-    engine.type = "triangle";
-    engine.connect(gain);
-    engine.start();
-    const noise = audio.createBufferSource(),
-      filter = audio.createBiquadFilter();
-    noise.buffer = audio.createBuffer(
-      1,
-      audio.sampleRate * 3,
-      audio.sampleRate,
-    );
-    const a = noise.buffer.getChannelData(0);
-    for (let i = 0; i < a.length; i++) a[i] = rand() * 2 - 1;
-    noise.loop = true;
-    filter.frequency.value = 620;
-    noise.connect(filter).connect(gain);
-    noise.start();
-  }
-  audio.resume();
+  if (enabled) {
+    audio ??= railAudio(stops);
+    audio.resume();
+  } else audio.silence();
 };
 let tunnel = false;
-const cameras = ["Chase", "Cab", "Aerial", "Scenic"];
+const cameras = ["Chase", "Cab", "Aerial", "Scenic", "Trackside"];
 function ui() {
   $("play").innerHTML =
     (playing
@@ -775,6 +764,7 @@ function ui() {
     cameras[tunnel && mode === 0 ? 1 : mode];
 }
 function jump(s) {
+  audio?.silence();
   preview = false;
   distance = T.MathUtils.clamp(s, 0, end);
   hold = 0;
@@ -791,6 +781,7 @@ $("play").onclick = () => {
     resetLook();
   }
   playing = !playing;
+  if (!playing) audio?.silence();
   ui();
 };
 $("reset").onclick = () => {
@@ -803,9 +794,11 @@ $("speed").onclick = () => {
   $("speed").textContent = rate + "×";
 };
 $("camera").onclick = () => {
-  mode = tunnel ? (mode < 2 ? 2 : mode === 2 ? 3 : 1) : (mode + 1) % 4;
+  mode = (mode + 1) % cameras.length;
+  if (tunnel && mode < 2) mode = mode === 0 ? 1 : 2;
   resetLook();
-  jump(distance);
+  preview = false;
+  ui();
 };
 $("seek").oninput = (e) => jump(+e.target.value);
 document.querySelectorAll(".station button").forEach((el, i) => {
@@ -820,6 +813,14 @@ window.onkeydown = (e) => {
   }
   if (e.code === "KeyN" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey)
     $("night").click();
+  if (e.code === "KeyT" && !e.repeat && !e.metaKey && !e.ctrlKey) {
+    mode = 4;
+    preview = false;
+    resetLook();
+    ui();
+  }
+  if (e.code === "KeyM" && !e.repeat && !e.metaKey && !e.ctrlKey)
+    $("sound").click();
   if (e.code === "KeyC") $("camera").click();
   if (e.key.startsWith("Arrow")) {
     e.preventDefault();
@@ -841,6 +842,7 @@ canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
 canvas.ondblclick = resetLook;
 canvas.onwheel = (e) =>
   (zoom = T.MathUtils.clamp(zoom * Math.exp(e.deltaY * 0.001), 0.5, 2.3));
+const tripod = trackside(pos, smichov, end, planner.height);
 let flight = planner.plan(pos, smichov, end);
 const lowBridges = [
   [5380, 5510],
@@ -850,7 +852,7 @@ const lowBridges = [
   [10620, 10640],
   [12488, 12548],
 ];
-function frame(s) {
+function frame(s, speed) {
   const d = s + prefix;
   const northDistance = d + central;
   // Chase rides behind the last bogie. Stay in Cab until that camera
@@ -860,7 +862,8 @@ function frame(s) {
   const inBore = (d > 408 && d < 1695 + exitMargin) || vitkovBore;
   const scenic = !preview && mode === 3;
   const aerial = !preview && mode === 2;
-  const flyover = inBore && (scenic || aerial);
+  const trackView = !preview && mode === 4;
+  const flyover = inBore && (scenic || aerial || trackView);
   const inside = inBore && !flyover;
   // Follow the same bearing as the open-air shot, rising before each portal.
   const above = (s, start, end) =>
@@ -911,6 +914,8 @@ function frame(s) {
   } else if (mode === 2) {
     eye = pos(s - (suburban ? 119 : 83), 59, 107 + lift);
     target = pos(s + (suburban ? -10 : 24), 0, lift);
+  } else if (trackView) {
+    ({ eye, target } = tripod(northDistance, middle, suburban));
   } else if (mode === 3) {
     ({ eye, target } = flight(middle + 7, cam.aspect));
     if (suburban) eye.lerp(target, -0.94);
@@ -1004,10 +1009,57 @@ function frame(s) {
   delta.setFromSpherical(sph);
   if (cab) target.copy(eye).add(delta);
   else eye.copy(target).add(delta);
-  cam.fov = cab ? Math.min(95, 65 * zoom) : preview ? 41 : mode === 2 ? 43 : 53;
+  cam.fov = trackView
+    ? flyover
+      ? 52
+      : T.MathUtils.clamp(
+          42 +
+            13 * (1 / cam.aspect - 0.7) +
+            34 * Math.max(0, 1 - target.distanceTo(eye) / 45),
+          41,
+          89,
+        )
+    : cab
+      ? Math.min(95, 65 * zoom)
+      : preview
+        ? 41
+        : mode === 2
+          ? 43
+          : 53;
   cam.updateProjectionMatrix();
   cam.position.copy(eye);
   cam.lookAt(target);
+  const stationary = trackView && !flyover;
+  const listener = stationary ? eye : at(cab ? s + 6 : middle);
+  const passing = moveTraffic(northDistance, hold, listener);
+  if (enabled && playing) {
+    const right = new V(1, 0, 0).applyQuaternion(cam.quaternion);
+    const velocity = dir(middle).multiplyScalar(hold > 0 ? 0 : speed);
+    const offset = at(middle).sub(listener);
+    const range = offset.length();
+    offset.normalize();
+    if (passing) {
+      const relative = passing.position.clone().sub(listener).normalize();
+      passing.pan = relative.dot(right);
+      if (!stationary) passing.velocity.sub(velocity);
+      passing.radial = passing.velocity.dot(relative);
+    }
+    const steel = above(d, 3460, 3980);
+    audio.update({
+      distance: northDistance,
+      speed,
+      hold,
+      suburban,
+      tunnel: inBore ? 1 : 0,
+      bridge: Math.max(steel, above(s, 2840, 2990), above(s, 3500, 3640)),
+      cab,
+      trackside: stationary,
+      range,
+      pan: offset.dot(right),
+      radial: offset.dot(velocity),
+      passing,
+    });
+  }
   sky.position.copy(eye);
   sun.target.position.copy(at(s)).lerp(target, Math.max(operaView, museumView));
   sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
@@ -1016,12 +1068,13 @@ function frame(s) {
   const capsule = flyover ? 1 - touring : 0;
   const focusOffset =
     mode === 0 && !preview ? (suburban ? 34 : 3) : scenic && suburban ? -26 : 0;
-  const subject = cab
-    ? target
-    : pos(middle - focusOffset, 0, 2.4 + lift).lerp(
-        target,
-        scenic && inBore ? 1 : touring,
-      );
+  const subject =
+    cab || trackView
+      ? target
+      : pos(middle - focusOffset, 0, 2.4 + lift).lerp(
+          target,
+          scenic && inBore ? 1 : touring,
+        );
   const aperture = cab
     ? 0
     : operaView
@@ -1069,18 +1122,6 @@ function tick(now) {
       else distance = next;
     }
   }
-  if (audio) {
-    gain.gain.setTargetAtTime(
-      enabled && playing ? 0.055 + 0.004 * speed : 0,
-      audio.currentTime,
-      0.12,
-    );
-    engine.frequency.setTargetAtTime(
-      51 + (hold > 0 ? 0 : speed * 2.7),
-      audio.currentTime,
-      0.1,
-    );
-  }
   // On a through ride change services halfway through each station dwell.
   // Seeking straight to a platform selects its departing service immediately.
   const transfer = hold > 0 && (distance === central || distance === smichov);
@@ -1104,6 +1145,9 @@ function tick(now) {
   const key = [
     line,
     transfer,
+    hold,
+    playing,
+    enabled,
     night.value,
     preview,
     distance,
@@ -1173,7 +1217,7 @@ function tick(now) {
       " m ASL";
   $("seek").value = distance;
   $("progress").style.width = (distance / end) * 100 + "%";
-  frame(preview ? 2918 : local);
+  frame(preview ? 2918 : local, speed);
   requestAnimationFrame(tick);
 }
 // Fetch two items at a time. Re-evaluate the priority after each item so

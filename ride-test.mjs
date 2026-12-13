@@ -36,7 +36,9 @@ try {
   assert.equal(await page.getAttribute("#night", "aria-pressed"), "true");
   await page.click("#speed");
   await page.click("#play");
+  assert.equal(await page.getAttribute("#sound", "aria-pressed"), "false");
   await page.click("#sound");
+  assert.equal(await page.getAttribute("#sound", "aria-pressed"), "true");
   await page.keyboard.press("Space");
   assert.equal(await page.textContent("#play"), "Play");
   const paused = await page.inputValue("#seek");
@@ -95,6 +97,9 @@ try {
   await seek(4200);
   assert.equal(await page.textContent("#camera"), "Scenic");
   await page.keyboard.press("c");
+  assert.equal(await page.textContent("#camera"), "Trackside");
+  assert(!(await tunnelView()).equals(cab), "Missing Trackside cutaway");
+  await page.keyboard.press("c");
   assert.equal(await page.textContent("#camera"), "Cab");
   await page.keyboard.press("c");
   await page.keyboard.press("c");
@@ -109,11 +114,27 @@ try {
   await seek(7850);
   assert.equal(await page.textContent("#camera"), "Scenic");
   await page.keyboard.press("c");
+  assert.equal(await page.textContent("#camera"), "Trackside");
+  for (const d of [
+    95, 1400, 2930, 4340, 6124, 7390, 9130, 9950, 10778, 13695, 14345, 15348,
+    18694,
+  ]) {
+    await seek(d);
+    assert.equal(await page.textContent("#camera"), "Trackside");
+  }
+  await page.keyboard.press("c");
+  assert.equal(await page.textContent("#camera"), "Chase");
+  await page.keyboard.press("t");
+  assert.equal(await page.textContent("#camera"), "Trackside");
+  await page.keyboard.press("c");
+  await page.keyboard.press("m");
+  assert.equal(await page.getAttribute("#sound", "aria-pressed"), "false");
+  await page.keyboard.press("m");
   await page.click("#reset");
   await page.click("#night");
 
   await page.keyboard.press("Space");
-  for (const name of ["Cab", "Aerial", "Scenic", "Chase"]) {
+  for (const name of ["Cab", "Aerial", "Scenic", "Trackside", "Chase"]) {
     await page.keyboard.press("c");
     assert.equal(await page.textContent("#camera"), name);
   }
