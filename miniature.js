@@ -98,7 +98,7 @@ export function miniature(renderer, camera) {
 // Live transverse cut through the same scene. Move the orthographic near
 // plane to just above the train's roof so the hill and vault are sliced off.
 function cutaway(renderer) {
-  const camera = new T.OrthographicCamera(-24, 24, 4.8, -4.8, 0.1, 95);
+  const camera = new T.OrthographicCamera(-49, 49, 9.8, -9.8, 0.1, 95);
   const texture = new T.WebGLRenderTarget(1000, 200, {
     colorSpace: T.SRGBColorSpace,
     samples: 2,
@@ -107,12 +107,12 @@ function cutaway(renderer) {
     clip = new T.Vector4();
   function draw(scene, { center, side }) {
     camera.position.copy(center).addScaledVector(side, -39);
-    camera.position.y += 29;
+    camera.position.y += 42;
     camera.lookAt(center);
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
     plane
-      .set(new T.Vector3(0, -1, 0), center.y + 2.55)
+      .set(new T.Vector3(0, -1, 0), center.y + 2.65)
       .applyMatrix4(camera.matrixWorldInverse);
     clip.set(...plane.normal.toArray(), plane.constant);
     const far = new T.Vector4(

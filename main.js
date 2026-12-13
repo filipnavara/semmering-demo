@@ -1,3 +1,4 @@
+import { cityElefant, spacing } from "./cityelefant.js";
 import { terrain } from "./terrain.js";
 import { placeMuseum, clearMuseum } from "./museum.js";
 import { placeMemorial, clearMemorial } from "./memorial.js";
@@ -652,14 +653,24 @@ for (const [start, x] of [
   }
 }
 const cars = [railcar(scene, mesh, true), railcar(scene, mesh, false)];
-const lightScene = nightLighting(scene, cars, lamps);
+const electric = cityElefant(scene, mesh);
+const lightScene = nightLighting(scene, cars, lamps, electric.cars);
+const electricCenter = spacing + 6.3;
+let line = "S65";
 function train(s, darkness) {
-  cars.forEach((car, i) => {
-    const t = s - i * 14.23;
-    const rear = at(t - 4.25),
-      front = at(t + 4.25);
+  const suburban = line !== "S65";
+  for (const car of cars) car.visible = !suburban;
+  for (const car of electric.cars) car.visible = suburban;
+  if (suburban) electric.setLine(line);
+  const halfBase = suburban ? 9.5 : 4.25;
+  (suburban ? electric.cars : cars).forEach((car, i) => {
+    // Anchor the nose at the same chainage so Cab stays ahead of both trains.
+    const t = s - (suburban ? 6.3 + i * spacing : i * 14.23);
+    const rear = at(t - halfBase),
+      front = at(t + halfBase);
     car.position.copy(rear).lerp(front, 0.5).y += 0.46;
     car.lookAt(car.position.clone().add(front.sub(rear)));
+    if (suburban && i === 2) car.rotateY(Math.PI);
     car.userData.light.value = (1 - night.value) * (1 - darkness);
   });
 }
@@ -837,8 +848,11 @@ const lowBridges = [
 function frame(s) {
   const d = s + prefix;
   const northDistance = d + central;
-  const vitkovBore = northDistance > 3735 && northDistance < 5182;
-  const inBore = (d > 408 && d < 1695) || vitkovBore;
+  // Chase rides behind the last bogie. Stay in Cab until that camera
+  // has cleared the portal, without extending either exterior flyover.
+  const exitMargin = mode === 0 ? 85 : 0;
+  const vitkovBore = northDistance > 3735 && northDistance < 5182 + exitMargin;
+  const inBore = (d > 408 && d < 1695 + exitMargin) || vitkovBore;
   const scenic = !preview && mode === 3;
   const aerial = !preview && mode === 2;
   const flyover = inBore && (scenic || aerial);
@@ -876,6 +890,9 @@ function frame(s) {
   scene.fog.density = (night.value ? 0.00165 : 0.00115) + 0.006 * darkness;
 
   train(s, flyover ? 1 : darkness);
+  const suburban = line !== "S65";
+  const middle = s - (suburban ? electricCenter : 7);
+  const chase = s - (suburban ? 60 : 0);
   let target = pos(s - 4, 0, 2.3),
     eye;
   if (preview) {
@@ -887,58 +904,59 @@ function frame(s) {
     eye = pos(s + 7, 0, 3.12);
     target = pos(s + 42, 0, 2.4);
   } else if (mode === 2) {
-    eye = pos(s - 83, 59, 107 + lift);
-    target = pos(s + 24, 0, lift);
+    eye = pos(s - (suburban ? 119 : 83), 59, 107 + lift);
+    target = pos(s + (suburban ? -10 : 24), 0, lift);
   } else if (mode === 3) {
-    ({ eye, target } = flight(s, cam.aspect));
+    ({ eye, target } = flight(middle + 7, cam.aspect));
+    if (suburban) eye.lerp(target, -0.94);
     spans(s, pos, cam.aspect, eye, target);
     // Look along the occupied platform beneath the glass train shed.
     if (Math.abs(d) < 245)
       eye.lerp(
-        pos(s + 33, 1.3, 9.3),
+        pos(s + 34, 1.3, 7.3),
         1 - T.MathUtils.smoothstep(Math.abs(d), 160, 245),
       );
     // Look down the gap between the island canopies on departure.
     if (northDistance < 200)
       eye.lerp(
-        pos(s + 27, -2, 33),
+        pos(s + 42, -4, 48),
         1 - T.MathUtils.smoothstep(northDistance, 92, 200),
       );
   } else {
-    eye = pos(s - 43, 5.6, 11.3);
-    target = pos(s - 5, 0, 1.3);
+    eye = pos(chase - 43, suburban ? 8 : 5.6, suburban ? 15 : 11.3);
+    target = suburban ? pos(middle - 16, 0, 1.8) : pos(s - 5, 0, 1.3);
   }
   if (!preview && mode === 0 && !inBore) {
     if (northDistance < 330)
       eye.lerp(
-        pos(s - 42, 1.3, 5.75),
+        pos(chase - 42, 1.6, 6.42),
         1 - T.MathUtils.smoothstep(northDistance, 212, 330),
       );
-    if (d > -250 && d < 245)
+    if (d > -250 && d < 295)
       eye.lerp(
-        pos(s - 42, 2.1, 7.35),
+        pos(chase - 42, 2.1, 7.35),
         T.MathUtils.smoothstep(d, -250, -115) *
-          (1 - T.MathUtils.smoothstep(d, 155, 245)),
+          (1 - T.MathUtils.smoothstep(d, 205, 295)),
       );
     if (d > 1640 && d < 2350)
       eye = pos(
-        s - 43,
+        chase - 43,
         -3.6 + 9.2 * T.MathUtils.smoothstep(d, 2050, 2350),
         11.3,
       );
     // Keep the chase camera and its sightline below each low overpass.
     for (const [start, finish] of lowBridges) {
-      if (d < start - 65 || d > finish + 110) continue;
+      if (d < start - 65 || d > finish + 165) continue;
       const under =
         T.MathUtils.smoothstep(d, start - 65, start - 12) *
-        (1 - T.MathUtils.smoothstep(d, finish + 48, finish + 110));
-      eye.lerp(pos(s - 35, 1.3, 4.95), under);
+        (1 - T.MathUtils.smoothstep(d, finish + 100, finish + 165));
+      eye.lerp(pos(chase - 35, 1.5, 5.85), under);
     }
     // Rise above the steelwork for a view across the river.
     const fly =
       T.MathUtils.smoothstep(d, 3290, 3600) *
       (1 - T.MathUtils.smoothstep(d, 3910, 4110));
-    eye.lerp(pos(s - 49, 34, 25), fly);
+    eye.lerp(pos(chase - 49, 34, 25), fly);
   }
   if (scenic && !inBore) {
     const steps =
@@ -991,9 +1009,11 @@ function frame(s) {
   water(d, performance.now() / 1000);
   // The cutaway fades as the camera leaves the train for a landmark.
   const capsule = flyover ? 1 - touring : 0;
+  const focusOffset =
+    mode === 0 && !preview ? (suburban ? 34 : 3) : scenic && suburban ? -26 : 0;
   const subject = cab
     ? target
-    : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4 + lift).lerp(
+    : pos(middle - focusOffset, 0, 2.4 + lift).lerp(
         target,
         scenic && inBore ? 1 : touring,
       );
@@ -1011,7 +1031,11 @@ function frame(s) {
     subject,
     aperture,
     capsule > 0
-      ? { center: pos(s - 7, -0.85, 2.1), side: side(s - 7), opacity: capsule }
+      ? {
+          center: pos(middle, -0.85, 2.8),
+          side: side(middle),
+          opacity: capsule,
+        }
       : null,
   );
 }
@@ -1052,7 +1076,25 @@ function tick(now) {
       0.1,
     );
   }
+  // On a through ride change services halfway through each station dwell.
+  // Seeking straight to a platform selects its departing service immediately.
+  const transfer = hold > 0 && (distance === central || distance === smichov);
+  const arriving = transfer && hold > 1.25;
+  line =
+    preview || distance > smichov || (distance === smichov && !arriving)
+      ? "S65"
+      : distance > central || (distance === central && !arriving)
+        ? "S7"
+        : "S2";
+  if ($("service").textContent !== line) $("service").textContent = line;
+  if (transfer && distance === smichov && playing) {
+    const opacity =
+      1 - T.MathUtils.smoothstep(Math.abs(hold - 1.25), 0.11, 0.55);
+    canvas.style.filter = opacity ? `brightness(${1 - opacity})` : "";
+  } else if (canvas.style.filter) canvas.style.filter = "";
   const key = [
+    line,
+    transfer,
     night.value,
     preview,
     distance,
@@ -1109,6 +1151,9 @@ function tick(now) {
                                       : local < 6200
                                         ? "Dívčí hrady"
                                         : "Praha-Jinonice";
+  if (transfer)
+    $("place").textContent +=
+      distance === central ? " · S2 → S7" : " · S7 → S65";
   if (!preview && mode === 3 && fromCentral >= 435 && fromCentral <= 690)
     $("place").textContent = "Národní muzeum";
   $("stats").textContent = preview

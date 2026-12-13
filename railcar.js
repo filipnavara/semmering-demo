@@ -2,7 +2,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-function plate(text, width, height, background, foreground) {
+export function plate(text, width, height, background, foreground) {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 128;
@@ -23,7 +23,7 @@ function plate(text, width, height, background, foreground) {
   );
 }
 
-function glazing() {
+function glazing(litLength) {
   const mat = new T.MeshPhongMaterial({
     color: 0x152931,
     shininess: 85,
@@ -47,28 +47,30 @@ function glazing() {
  float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
  vec3 tint=mix(vec3(.016,.039,.037),vec3(.11,.205,.29),sky);
  outgoingLight+=tint*(.48+edge)*daylight;
- float lit=1.-smoothstep(4.2,6.35,abs(panePos.z));
+ float lit=1.-smoothstep(litLength,litLength+2.15,abs(panePos.z));
  float shade=smoothstep(2.07,2.88,panePos.y);
+ if(litLength>9.)shade=.61+.34*shade;
  outgoingLight+=(1.-daylight)*lit*vec3(1.,.615,.26)*(.27+.67*shade);
  #include <opaque_fragment>`,
       );
-    shader.fragmentShader = "uniform float daylight;\n" + shader.fragmentShader;
+    shader.fragmentShader =
+      "uniform float litLength,daylight;\n" + shader.fragmentShader;
+    shader.uniforms.litLength = { value: litLength };
     shader.uniforms.daylight = mat.userData.light;
   };
   mat.userData.light = { value: 1 };
   return mat;
 }
 
-export function railcar(scene, mesh, lead, parked = false) {
+// Merge painted parts and reflective windows separately for each car.
+export function coach(scene, mesh, litLength = 4.2) {
+  const glass = 0x143346;
   const root = new T.Group(),
     parts = [],
     panes = [];
-  const red = parked ? 0x164f86 : 0xba211e,
-    cream = parked ? 0xd9e1e4 : 0xffe6b2,
-    glass = 0x143346,
-    trim = 0x242c2f;
   function add(g, x, y, z, color) {
     if (g.index) g = g.toNonIndexed();
+    g.deleteAttribute("uv");
     g.translate(x, y, z);
     if (color === glass) {
       panes.push(g);
@@ -91,6 +93,27 @@ export function railcar(scene, mesh, lead, parked = false) {
           : new T.BoxGeometry(w, h, d);
     add(g, x, y, z, color);
   }
+  function finish() {
+    const enamel = new T.MeshPhongMaterial({
+      vertexColors: true,
+      shininess: 31,
+      specular: 0x363633,
+    });
+    mesh(mergeGeometries(parts), enamel, root);
+    const windowMaterial = glazing(litLength);
+    mesh(mergeGeometries(panes), windowMaterial, root, false);
+    root.userData.light = windowMaterial.userData.light;
+    scene.add(root);
+    return root;
+  }
+
+  return { root, add, box, glass, finish };
+}
+export function railcar(scene, mesh, lead, parked = false) {
+  const { root, add, box, glass, finish } = coach(scene, mesh);
+  const red = parked ? 0x164f86 : 0xba211e,
+    cream = parked ? 0xd9e1e4 : 0xffe6b2,
+    trim = 0x242c2f;
   box(0, 0.68, 0, 2.52, 0.46, 12.4, trim, 0.08);
   box(0, 1.34, 0, 2.96, 1.08, 13.3, red, 0.12);
   box(0, 2.58, 0, 2.94, 1.5, 13.3, cream, 0.105);
@@ -259,15 +282,5 @@ export function railcar(scene, mesh, lead, parked = false) {
     box(0, 3.42, f * 6.69, 0.38, 0.38, 0.15, 0xfff6d1, true);
   }
 
-  const enamel = new T.MeshPhongMaterial({
-    vertexColors: true,
-    shininess: 31,
-    specular: 0x363633,
-  });
-  mesh(mergeGeometries(parts), enamel, root);
-  const windowMaterial = glazing();
-  mesh(mergeGeometries(panes), windowMaterial, root, false);
-  root.userData.light = windowMaterial.userData.light;
-  scene.add(root);
-  return root;
+  return finish();
 }

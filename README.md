@@ -16,6 +16,14 @@ You can start as soon as the controls appear. The viaduct preview and Vysočany 
 - Use the moon button or press **N** to switch between daylight and night at any point in the ride.
 - Sound is synthesized and initially muted.
 
+## Trains and transfers
+
+- **S2 · Praha-Vysočany → Praha hlavní nádraží** — a three-car ČD CityElefant with a 471 motor car, 071 trailer and 971 driving trailer.
+- **S7 · Praha hlavní nádraží → Praha-Smíchov** — the Beroun service, represented by the same type of double-deck unit.
+- **S65 · Praha-Smíchov → Praha-Jinonice** — the original red and cream pair on the Semmering.
+
+The line badge and destination boards change automatically at the stops. Selecting a station directly puts you on the departing train. The two CityElefant legs represent separate services in the [PID timetable](https://pid.cz/jizdni-rady-podle-linek/zeleznice/). The [Škoda specification](https://admin.skodagroup.com/wp-content/uploads/2021/06/471cityelefantproductlist.pdf) provides the overall dimensions. The livery, fittings and train assignments are illustrative.
+
 ## Views along the route
 
 - At Vysočany, switch to Aerial to see the two island platforms and their [canopies](https://g.denik.cz/63/18/praha-vysocany-stanice-vlak-sprava-zeleznic-20230522.jpg). The train passes under Pod Plynojemem at 2.78 km and enters the Vítkov tunnel at 3.79 km. Select **Praha hl. n.** at 6.12 km to start from the original departure point.

@@ -56,7 +56,7 @@ export function flightPlanner(heights, w, step, base) {
       return sum / 36 + 0.035;
     });
     return (s, aspect) => {
-      const u = (s + smichov) / stride,
+      const u = Math.max(0, (s + smichov) / stride),
         i = Math.floor(u);
       const incline = T.MathUtils.lerp(
         smooth[i],

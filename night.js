@@ -3,7 +3,7 @@ import * as T from "three";
 // Materials share this uniform, including the river's reflected scene.
 export const night = { value: 0 };
 
-export function nightLighting(scene, cars, lamps) {
+export function nightLighting(scene, cars, lamps, electric) {
   const group = new T.Group();
   scene.add(group);
   group.visible = false;
@@ -39,6 +39,10 @@ export function nightLighting(scene, cars, lamps) {
   }
   const tail = [];
   for (const f of [-1, 1]) {
+    tail.push(
+      halo(electric[0], new T.Vector3(f * 0.86, 1.57, 13.09), 0xffe6ad, 2.4),
+      halo(electric[2], new T.Vector3(f * 0.86, 1.57, 13.09), 0xff2511, 1.6),
+    );
     tail.push(
       halo(cars[1], new T.Vector3(f * 0.945, 1.51, -6.91), 0xff2511, 1.6),
     );

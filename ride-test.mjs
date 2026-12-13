@@ -41,6 +41,23 @@ try {
         ),
     );
   }
+  // Scrubbing selects the departing service even when travelling backwards.
+  for (const [d, service] of [
+    [0, "S2"],
+    [6124, "S7"],
+    [10778, "S65"],
+    [10777, "S7"],
+    [6123, "S2"],
+  ]) {
+    await seek(d);
+    assert.equal(await page.textContent("#service"), service);
+  }
+  for (const d of [5183, 7820]) {
+    await seek(d);
+    assert.equal(await page.textContent("#camera"), "Cab");
+    await seek(d + 100);
+    assert.equal(await page.textContent("#camera"), "Chase");
+  }
   async function tunnelView() {
     await seek(7250);
     return page.screenshot({
@@ -105,6 +122,15 @@ try {
     if ([6124, 10778, 15348].includes(target)) {
       await page.waitForTimeout(500);
       assert.equal(await page.inputValue("#seek"), String(target));
+      if (target !== 15348) {
+        const [from, to] = target === 6124 ? ["S2", "S7"] : ["S7", "S65"];
+        assert.equal(await page.textContent("#service"), from);
+        await page.waitForFunction(
+          (to) => document.getElementById("service").textContent === to,
+          to,
+        );
+        assert.equal(await page.inputValue("#seek"), String(target));
+      }
     }
   }
   // The range input rounds to the nearest metre before the vehicle stops.
@@ -116,6 +142,7 @@ try {
     () => +document.getElementById("seek").value < 100,
   );
   assert.equal(await page.textContent("#play"), "Pause");
+  assert.equal(await page.textContent("#service"), "S2");
   await page.waitForSelector("#detail", { state: "hidden" });
   assert.deepEqual(errors, []);
   console.log("Offline ride and replay passed");
