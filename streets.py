@@ -180,6 +180,22 @@ def drape(faces, items):
     )
 
 
+def nusle_underpass(grid, base):
+    """Keep the tram street and stream below the three railway decks."""
+    # Local axes along the straight tram approach and across the road.
+    x, y = np.rint(([-2256, 631] - np.array(base)) * 62 / 250).astype(int)
+    j, i = np.mgrid[y - 15:y + 16, x - 15:x + 16]
+    dx = base[0] + i * 250 / 62 + 2256
+    dz = 631 - base[1] - j * 250 / 62
+    across = -0.502 * dx + 0.865 * dz
+    along = 0.865 * dx + 0.502 * dz + 0.32 * across
+    # Carry the cut past the skew abutments by one terrain cell. The
+    # gridded banks then meet the backs of the masonry without poking out.
+    mask = (along > -41) & (along < 4) & (across > -24) & (across < 16)
+    floor = np.where(across < -11, 192.0, 194.65)
+    grid[j[mask], i[mask]] = np.minimum(grid[j[mask], i[mask]], floor[mask])
+
+
 def build(root):
     bake_tram(root)
     world = json.load(gzip.open("public/world.bin"))

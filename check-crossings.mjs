@@ -2,7 +2,7 @@ import { gunzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { upperViaduct, roadBridges } from "./crossings.js";
+import { upperViaduct, roadBridges, nusleBridge } from "./crossings.js";
 import { zlichov } from "./zlichov.js";
 import { facadeCoordinates } from "./scenery.js";
 const w = JSON.parse(gunzipSync(readFileSync("public/world.bin")));
@@ -160,3 +160,44 @@ for (const i of [5, 11]) {
     assert(roof && roof.distance > 2.4, "Vítkov footway headroom");
   }
 }
+
+// Both tram tracks must cross at street level with the railway overhead.
+const beforeNusle = structures.length;
+nusleBridge(beam, railLines, []);
+const decks = structures.slice(beforeNusle);
+const ground = gunzipSync(readFileSync("public/land.bin"));
+for (const [x, z, X, Z] of [
+  [-2284.13, -642, -2250, -625.9],
+  [-2282.99, -645.36, -2250.52, -630.25],
+]) {
+  let covered = 0;
+  for (let i = 0; i <= 60; i++) {
+    const q = new V(x, 0, z).lerp(new V(X, 0, Z), i / 60);
+    const col = Math.round(((q.x - w.base[0]) * 62) / 250),
+      row = Math.round(((-q.z - w.base[1]) * 62) / 250);
+    q.y = ground.readUInt16LE(2 * (col + row * w.w)) / 100 + 0.1;
+    assert(q.y < 195.6, "Tram line climbs onto the Nusle embankment");
+    ray.set(q, up);
+    const roof = ray.intersectObjects(decks, false)[0];
+    if (roof) {
+      covered++;
+      assert(roof.distance > 5, "Nusle tram headroom");
+    }
+  }
+  assert(covered > 28, "Missing Nusle span");
+}
+for (const id of [361, 362, 363]) {
+  let count = 0;
+  for (const q of railLines[id]) {
+    if (Math.hypot(q.x + 2269, q.z + 641) > 15) continue;
+    ray.set(q.clone().addScaledVector(up, 1), new V(0, -1, 0));
+    const deck = ray.intersectObjects(decks, false)[0];
+    assert(
+      deck && deck.distance > 0.82 && deck.distance < 1.15,
+      "Nusle deck at " + q.toArray(),
+    );
+    count++;
+  }
+  assert(count > 8);
+}
+console.log("Nusle tramway and three railway decks passed");

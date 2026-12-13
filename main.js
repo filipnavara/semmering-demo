@@ -21,7 +21,7 @@ import { zlichov } from "./zlichov.js";
 import { omitOperaShell, stateOpera } from "./opera.js";
 import { miniature } from "./miniature.js";
 import { barrandov, tramClearance } from "./tram.js";
-import { upperViaduct, roadBridges } from "./crossings.js";
+import { upperViaduct, roadBridges, nusleBridge } from "./crossings.js";
 import { streets } from "./streets.js";
 import { passengers } from "./passengers.js";
 import { vltava, launches } from "./water.js";
@@ -467,6 +467,7 @@ function strip(s, t, x, y, width, height, color) {
 }
 await yieldTask();
 const trackLines = rails.map((line) => line.map((p) => new V(...p)));
+nusleBridge(beam, trackLines, lamps);
 const { headlight } = buildApproach({
   lamps,
   scene,

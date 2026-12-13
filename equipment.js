@@ -14,13 +14,17 @@ export function equipment({ prefix, pos, beam, mesh, onTrack, elevation }) {
     return offset;
   }
   function portal(d, width, tracks) {
-    const left = space(d, -width),
-      right = space(d, { 319: 23, 359: 16, 399: 13, 439: 10.5 }[d] ?? width);
+    // Anchor the Nusle portal on the two outer deck edges.
+    const left = d === 2130 ? -14.75 : space(d, -width),
+      right =
+        d === 2130
+          ? 3.18
+          : space(d, { 319: 23, 359: 16, 399: 13, 439: 10.5 }[d] ?? width);
     const cross = (x, y, X, Y, w, h, c = iron) =>
       beam(P(d, x, y), P(d, X, Y), w, h, c);
     for (const x of [left, right]) {
       const p = P(d, x);
-      const floor = Math.min(0, elevation(p) - p.y);
+      const floor = d === 2130 ? 0 : Math.min(0, elevation(p) - p.y);
       cross(x, floor - 0.25, x, 8.48, 0.21, 0.23);
       cross(x, floor - 0.36, x, 0.47, 0.58, 0.58, 0x928e80);
       cross(x, 6.45, x - Math.sign(x) * 1.58, 7.85, 0.115, 0.115);

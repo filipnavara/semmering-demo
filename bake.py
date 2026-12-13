@@ -1,3 +1,4 @@
+import streets
 import yard, vitkov as hillside
 import sys, json, gzip, zipfile, numpy as np
 from pathlib import Path
@@ -515,6 +516,7 @@ alt = np.where(
     + grid[j, i + 1] * (1 - v),
 )
 verge = np.c_[xy[:, 0], alt, -xy[:, 1]]
+streets.nusle_underpass(grid, base)
 for name, data in [
     ("city", blob),
     ("land", (grid * 100).astype("<u2").tobytes()),
@@ -566,7 +568,5 @@ print(len(p))
 gzip.open("public/grove.bin", "wb").write(
     np.c_[p[:, 0], ground(p), -p[:, 1], h, h * 0.32].astype("f").tobytes()
 )
-
-import streets
 
 streets.build(w)

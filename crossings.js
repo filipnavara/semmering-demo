@@ -507,3 +507,122 @@ export function roadBridges(beam, mesh, lamps = []) {
   );
   return clearance;
 }
+
+// Nusle, 8.27 km. The tram street crosses at a skew to the railway.
+// u follows the street, v runs across it. Each surveyed track has its
+// own grade, so take the deck edge elevations from the rails themselves.
+export function nusleBridge(beam, lines, lamps) {
+  const p = (u, v, h) =>
+    new T.Vector3(
+      -2256 + 0.865 * (u - 0.32 * v) - 0.502 * v,
+      h,
+      -631 + 0.502 * (u - 0.32 * v) + 0.865 * v,
+    );
+  // Botič runs beside the tramway through the shorter opening.
+  beam(p(-36, -17, 192.16), p(14, -17, 192.16), 8.7, 0.08, 0x385865);
+  beam(p(-57, -17, 190.9), p(-36, -17, 192.16), 8.7, 0.08, 0x385865);
+  beam(p(14, -17, 192.16), p(32, -17, 191.75), 8.7, 0.08, 0x385865);
+  for (const v of [-21.35, -12.65]) {
+    beam(p(-39, v, 192.34), p(11, v, 192.34), 0.48, 1.42, 0x887d6a);
+    beam(p(-39, v, 193.09), p(11, v, 193.09), 0.63, 0.18, 0xb1a38c);
+  }
+  const girder = 0x465f60,
+    flange = 0x344748,
+    stone = 0x998e7c;
+  const profiles = [363, 362, 361].map((id) => {
+    const nodes = lines[id].map((q) => [
+      0.865 * (q.z + 631) - 0.502 * (q.x + 2256),
+      q.y,
+    ]);
+    return (v) => {
+      const i = nodes.findIndex(([b]) => b >= v);
+      const [a, y] = nodes[i - 1],
+        [b, h] = nodes[i];
+      return y + ((h - y) * (v - a)) / (b - a);
+    };
+  });
+  const edges = [-25.3, -19.2, -13.1, -6.25];
+  for (const [i, height] of profiles.entries()) {
+    const left = edges[i],
+      right = edges[i + 1],
+      mid = (left + right) / 2;
+    const point = (u, v, h) => p(u, v, height(v) + h);
+    for (let v = -25; v < 17; v++) {
+      beam(
+        point(mid, v, -0.32),
+        point(mid, v + 1, -0.32),
+        (right - left) * 0.956,
+        0.78,
+        0x776e62,
+      );
+    }
+    for (const u of [left + 0.45, right - 0.45]) {
+      for (const [a, b] of [
+        [-23, -10.65],
+        [-10.65, 13],
+      ]) {
+        const span = (h, w, t, c) =>
+          beam(point(u, a, h), point(u, b, h), w, t, c);
+        span(0.15, 0.16, 1.66, girder);
+        for (const y of [-0.67, 0.98]) span(y, 0.4, 0.11, flange);
+        for (let v = a + 0.3; v < b; v += 1.55)
+          beam(point(u, v, -0.69), point(u, v, 0.99), 0.33, 0.092, girder);
+      }
+    }
+  }
+  for (const u of [edges[0], edges[3]]) {
+    const height = profiles[u === edges[0] ? 0 : 2];
+    const edge = (v, y) => p(u, v, height(v) + y);
+    for (let v = -24; v < 16; v += 2) {
+      beam(edge(v, 0.25), edge(v + 2, 0.25), 0.65, 0.23, stone);
+      beam(edge(v, 0.33), edge(v, 1.49), 0.07, 0.07, flange);
+      for (const y of [0.89, 1.46])
+        beam(edge(v, y), edge(v + 2, y), 0.07, 0.065, flange);
+    }
+  }
+  for (const [v, width] of [
+    [-22.8, 2],
+    [-10.65, 1.3],
+    [13, 2],
+  ]) {
+    const span = (h, w, t, c) => beam(p(-25.8, v, h), p(-5.75, v, h), w, t, c);
+    span(195.15, width, 9.7, stone);
+    span(199.98, width + 0.37, 0.45, 0xc0b197);
+    for (const u of [-25.25, -6.3]) {
+      beam(p(u, v, 191), p(u, v, 200.3), width + 0.23, width + 0.23, 0x918572);
+      beam(p(u, v, 200.3), p(u, v, 200.58), width + 0.5, width + 0.5, 0xbeb39f);
+    }
+    for (const [i, h] of profiles.entries()) {
+      const y = h(v) - 0.68;
+      if (y > 200.2)
+        beam(
+          p(edges[i] + 0.3, v, (y + 200.15) / 2),
+          p(edges[i + 1] - 0.3, v, (y + 200.15) / 2),
+          width - 0.3,
+          y - 200.15,
+          flange,
+        );
+    }
+  }
+  // Retain the ballast where the terrain grid blends into the embankment.
+  for (const [a, b] of [
+    [-31, -23],
+    [13, 22],
+  ]) {
+    for (const [i, h] of profiles.entries()) {
+      const u = (edges[i] + edges[i + 1]) / 2;
+      beam(
+        p(u, a, h(a) - 5),
+        p(u, b, h(b) - 5),
+        (edges[i + 1] - edges[i]) * 0.955,
+        9.93,
+        stone,
+      );
+    }
+  }
+  for (const u of [-21, -11])
+    for (const v of [-7, 8]) {
+      beam(p(u - 0.85, v, 200.02), p(u + 0.85, v, 200.02), 0.3, 0.14, 0xffefd0);
+      lamps.push([p(u, v, 199.92), p(u, v, 194.79), 5]);
+    }
+}
