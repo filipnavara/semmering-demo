@@ -10,7 +10,7 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 
 - Space toggles playback. The speed button cycles through 1×, 2×, 3× and 6×.
 - C cycles through Chase, Cab, Aerial and Scenic. Drag to turn, scroll to zoom, double-click to reset the view.
-- Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha hlavní nádraží, Praha-Smíchov and Praha-Žvahov. The camera switches to Cab for each tunnel and returns to your selected view on exit.
+- Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha hlavní nádraží, Praha-Smíchov and Praha-Žvahov. Scenic flies over both tunnels with a live magnified cutaway of the train. Chase and Aerial temporarily switch to Cab. Press C in a tunnel to toggle between Cab and Scenic.
 - Use the moon button or press **N** to switch between daylight and night at any point in the ride.
 - Sound is synthesized and initially muted.
 
@@ -21,6 +21,8 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 - At 5.20 km, Scenic view looks from Karlínské náměstí past the twin spires of Saints Cyril and Methodius. The camera returns to the train on the approach to hlavní nádraží.
 - At 6.42–6.47 km, Scenic view frames the State Opera and the departing train. The model uses the IPR building dimensions with simplified sculpture and architectural details based on [the front elevation](https://www.brouzdak.cz/pamatky/historicke-objekty/statni-opera-praha) and [a side view](https://www.sedesatka.cz/obrazek/5f2be2043d3ca/statni-opera-praha---zdroj-ctk%2C-kamaryt-michal_590x394.jpeg).
 - At 12.03 km, turn the Aerial camera toward Dobříšská to see the [Zlíchov road tunnel](https://commons.wikimedia.org/wiki/Category:Zl%C3%ADchovsk%C3%BD_tunel). The model includes both ends, short recessed linings and the slip road above the south end. The underground roadway is omitted.
+
+- At 13.70 and 14.35 km, Scenic pulls out for broadside views of the lower and upper Hlubočepy viaducts.
 
 ## Development
 

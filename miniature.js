@@ -10,7 +10,10 @@ export function miniature(renderer, camera) {
     samples: 2,
     depthTexture: new T.DepthTexture(1, 1),
   });
+  const slice = cutaway(renderer);
   const uniforms = {
+    tunnel: { value: slice.texture },
+    windowSize: { value: new T.Vector2() },
     photo: { value: frame.texture },
     depth: { value: frame.depthTexture },
     planes: { value: new T.Vector2(camera.near, camera.far) },
@@ -26,7 +29,8 @@ export function miniature(renderer, camera) {
       vertexShader: `varying vec2 vUv;
  void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `
- uniform sampler2D photo,depth;
+ uniform sampler2D photo,depth,tunnel;
+ uniform vec2 windowSize;
  uniform vec2 planes,pixel;
  uniform float focus,aperture;
  varying vec2 vUv;
@@ -50,12 +54,24 @@ export function miniature(renderer, camera) {
  c*=1.04-.5*dot(r,r);
  c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,.92);
  c=pow(max(c,vec3(0.)),vec3(1.055))*vec3(1.04,1.,.945)+vec3(.005,.004,.003);
+ if(windowSize.x>0.){
+   vec2 local=(vUv-.5)/windowSize;
+   vec2 p=local*vec2(5.,1.);
+   float d=length(vec2(max(0.,abs(p.x)-2.),p.y));
+   float edge=fwidth(d);
+   if(d<.5){
+     vec3 inside=texture2D(tunnel,local+.5).rgb;
+     inside*=1.-.83*smoothstep(.22,.5,d);
+     inside=mix(inside,vec3(.76,.67,.5),.7*smoothstep(.48-edge,.48,d));
+     c=mix(c,inside,1.-smoothstep(.48,.5,d));
+   }else c*=.64+.36*smoothstep(.50,.59,d);
+ }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,
     }),
   );
-  return (scene, subject, aperture) => {
+  return (scene, subject, aperture, section) => {
     renderer.getDrawingBufferSize(size);
     frame.setSize(size.x, size.y);
     uniforms.pixel.value.set(size.y / size.x, 1);
@@ -66,7 +82,52 @@ export function miniature(renderer, camera) {
       .applyMatrix4(camera.matrixWorldInverse).z;
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);
+    const width = section ? Math.min(0.83, (0.82 * size.y) / size.x) : 0;
+    uniforms.windowSize.value.set(width, (width * size.x) / size.y / 5);
+    if (section) slice.draw(scene, section);
     renderer.setRenderTarget(null);
     quad.render(renderer);
   };
+}
+
+// Live transverse cut through the same scene. Move the orthographic near
+// plane to just above the train's roof so the hill and vault are sliced off.
+function cutaway(renderer) {
+  const camera = new T.OrthographicCamera(-24, 24, 4.8, -4.8, 0.1, 95);
+  const texture = new T.WebGLRenderTarget(1000, 200, {
+    colorSpace: T.SRGBColorSpace,
+    samples: 2,
+  });
+  const plane = new T.Plane(),
+    clip = new T.Vector4();
+  function draw(scene, { center, side }) {
+    camera.position.copy(center).addScaledVector(side, -39);
+    camera.position.y += 29;
+    camera.lookAt(center);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    plane
+      .set(new T.Vector3(0, -1, 0), center.y + 2.55)
+      .applyMatrix4(camera.matrixWorldInverse);
+    clip.set(...plane.normal.toArray(), plane.constant);
+    const far = new T.Vector4(
+      Math.sign(clip.x),
+      Math.sign(clip.y),
+      1,
+      1,
+    ).applyMatrix4(camera.projectionMatrixInverse);
+    clip.multiplyScalar(2 / clip.dot(far));
+    const m = camera.projectionMatrix.elements;
+    m[2] = clip.x;
+    m[6] = clip.y;
+    m[10] = clip.z;
+    m[14] = clip.w - 1;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    const update = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(texture);
+    renderer.render(scene, camera);
+    renderer.shadowMap.autoUpdate = update;
+  }
+  return { draw, texture: texture.texture };
 }

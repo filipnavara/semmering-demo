@@ -28,17 +28,17 @@ try {
   await page.keyboard.press("n");
   assert.equal(await page.getAttribute("#night", "aria-pressed"), "false");
   assert.equal(await page.inputValue("#seek"), paused);
-  // Both exterior and cab selections must render the same view in the bore.
+  // Scenic flies above the bore while Cab stays inside.
   async function seek(metres) {
     await page.locator("#seek").evaluate((el, m) => {
       el.value = m;
       el.dispatchEvent(new Event("input"));
     }, metres);
-    await page.waitForFunction(
-      (m) =>
-        +document.getElementById("seek").value === m &&
-        document.getElementById("camera").disabled === (m === 6700),
-      metres,
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
     );
   }
   async function tunnelView() {
@@ -49,14 +49,19 @@ try {
   }
   await page.keyboard.press("c");
   const cab = await tunnelView();
-  await seek(6480);
-  await page.keyboard.press("c");
+  assert.equal(await page.textContent("#camera"), "Cab");
   await page.keyboard.press("c");
   assert.equal(await page.textContent("#camera"), "Scenic");
-  assert(
-    (await tunnelView()).equals(cab),
-    "Scenic overrides the Vinohrady cab",
-  );
+  assert(!(await tunnelView()).equals(cab), "Missing Scenic cutaway");
+  await seek(4200);
+  assert.equal(await page.textContent("#camera"), "Scenic");
+  await page.keyboard.press("c");
+  assert.equal(await page.textContent("#camera"), "Cab");
+  await page.keyboard.press("c");
+  for (const d of [13698, 14352]) {
+    await seek(d);
+    assert.equal(await page.textContent("#camera"), "Scenic");
+  }
   await seek(7850);
   assert.equal(await page.textContent("#camera"), "Scenic");
   await page.keyboard.press("c");

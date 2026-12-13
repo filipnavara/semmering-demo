@@ -1,3 +1,4 @@
+import { flightPlanner, spans } from "./scenic.js";
 import { hillside } from "./hillside.js";
 import { northApproach } from "./north.js";
 import { night, nightLighting } from "./night.js";
@@ -208,6 +209,7 @@ map.colorSpace = T.SRGBColorSpace;
 map.anisotropy = 8;
 const heights = new Uint16Array(height),
   step = 250 / 62;
+const planner = flightPlanner(heights, w, step, base);
 const land = new T.MeshLambertMaterial({ map, side: T.DoubleSide });
 for (let j = 0; j < h - 1; j += 124)
   for (let i = 0; i < w - 1; i += 124) {
@@ -279,6 +281,7 @@ for (const [x, y, n] of chunks) {
     "bay",
     new T.BufferAttribute(facadeCoordinates(xyz, elevation), 3),
   );
+  planner.buildings(xyz);
   omitOperaShell(g);
   mesh(g, buildings);
 }
@@ -376,6 +379,7 @@ const palette = [
 for (const [x, y, z, H, R] of trees) {
   const r = Math.min(H * 0.46, R);
   const low = Math.min(y, elevation({ x, z }));
+  planner.mark(x - r, z - r, x + r, z + r, low + H);
   put(
     "trunk",
     new V(x, low + H * 0.29 - 1, z),
@@ -706,6 +710,7 @@ $("sound").onclick = () => {
   }
   audio.resume();
 };
+let tunnel = false;
 const cameras = ["Chase", "Cab", "Aerial", "Scenic"];
 function ui() {
   $("play").innerHTML =
@@ -721,7 +726,7 @@ function ui() {
           : "Play");
   $("camera").innerHTML =
     icon("M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 .01 0") +
-    cameras[$("camera").disabled ? 1 : mode];
+    cameras[tunnel && mode !== 3 ? 1 : mode];
 }
 function jump(s) {
   preview = false;
@@ -752,7 +757,7 @@ $("speed").onclick = () => {
   $("speed").textContent = rate + "×";
 };
 $("camera").onclick = () => {
-  mode = (mode + 1) % 4;
+  mode = tunnel ? (mode === 3 ? 1 : 3) : (mode + 1) % 4;
   resetLook();
   jump(distance);
 };
@@ -790,6 +795,7 @@ canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
 canvas.ondblclick = resetLook;
 canvas.onwheel = (e) =>
   (zoom = T.MathUtils.clamp(zoom * Math.exp(e.deltaY * 0.001), 0.5, 2.3));
+const flight = planner.plan(pos, smichov, end);
 const lowBridges = [
   [5380, 5510],
   [5960, 6060],
@@ -803,15 +809,19 @@ function frame(s) {
   const northDistance = d + central;
   const vitkovBore = northDistance > 3735 && northDistance < 5182;
   const inBore = (d > 408 && d < 1695) || vitkovBore;
-  if ($("camera").disabled !== inBore) {
-    $("camera").disabled = inBore;
+  const scenic = !preview && mode === 3;
+  const inside = inBore && !scenic;
+  if (tunnel !== inBore) {
+    tunnel = inBore;
     ui();
   }
-  const darkness = vitkovBore
-    ? T.MathUtils.smoothstep(northDistance, 3780, 3835) *
-      (1 - T.MathUtils.smoothstep(northDistance, 5095, 5150))
-    : T.MathUtils.smoothstep(d, 465, 516) *
-      (1 - T.MathUtils.smoothstep(d, 1580, 1642));
+  const darkness = scenic
+    ? 0
+    : vitkovBore
+      ? T.MathUtils.smoothstep(northDistance, 3780, 3835) *
+        (1 - T.MathUtils.smoothstep(northDistance, 5095, 5150))
+      : T.MathUtils.smoothstep(d, 465, 516) *
+        (1 - T.MathUtils.smoothstep(d, 1580, 1642));
   ambient.intensity = T.MathUtils.lerp(
     night.value ? 0.61 : 1.42,
     0.15,
@@ -826,7 +836,7 @@ function frame(s) {
     .lerp(new T.Color(0x18161b), darkness);
   scene.fog.density = (night.value ? 0.00165 : 0.00115) + 0.006 * darkness;
 
-  train(s, darkness);
+  train(s, scenic && inBore ? 1 : darkness);
   let target = pos(s - 4, 0, 2.3),
     eye;
   if (preview) {
@@ -834,14 +844,27 @@ function frame(s) {
     eye = target
       .clone()
       .add(new V(41, 15, 62).multiplyScalar(Math.max(1, 0.83 / cam.aspect)));
-  } else if (mode === 1 || inBore) {
+  } else if (mode === 1 || inside) {
     eye = pos(s + 7, 0, 3.12);
     target = pos(s + 42, 0, 2.4);
   } else if (mode === 2) {
     eye = pos(s - 83, 59, 107);
     target = pos(s + 24);
   } else if (mode === 3) {
-    eye = pos(s + 24, 30, 14);
+    ({ eye, target } = flight(s, cam.aspect));
+    spans(s, pos, cam.aspect, eye, target);
+    // Look along the occupied platform beneath the glass train shed.
+    if (Math.abs(d) < 245)
+      eye.lerp(
+        pos(s + 33, 1.3, 9.3),
+        1 - T.MathUtils.smoothstep(Math.abs(d), 160, 245),
+      );
+    // Look down the gap between the island canopies on departure.
+    if (northDistance < 200)
+      eye.lerp(
+        pos(s + 27, -2, 33),
+        1 - T.MathUtils.smoothstep(northDistance, 92, 200),
+      );
   } else {
     eye = pos(s - 43, 5.6, 11.3);
     target = pos(s - 5, 0, 1.3);
@@ -878,26 +901,23 @@ function frame(s) {
       (1 - T.MathUtils.smoothstep(d, 3910, 4110));
     eye.lerp(pos(s - 49, 34, 25), fly);
   }
-  if (!preview && mode === 3 && !inBore) {
-    let floor = 0;
-    for (let i = -12; i <= 12; i += 2)
-      floor += elevation(pos(s + 24 + i, 30)) / 13;
-    eye.y = Math.max(eye.y, floor + 12);
-  }
-  if (!preview && mode === 3 && !inBore) {
+  if (scenic && !inBore) {
     const steps =
       T.MathUtils.smoothstep(northDistance, 3220, 3340) *
       (1 - T.MathUtils.smoothstep(northDistance, 3430, 3540));
     eye.lerp(pos(s + 19, 68, 52), steps);
+    // Give the steel trusses room in the frame on the Vltava.
+    const river =
+      T.MathUtils.smoothstep(d, 3450, 3660) *
+      (1 - T.MathUtils.smoothstep(d, 3960, 4120));
+    eye.lerp(pos(s + 40, 88, 36), river);
     // Look into the cutting from above the roofs at the Nusle portal.
-    if (d >= 1695)
+    if (d >= 1695 && d < 1910)
       eye.lerp(pos(s + 27, 15, 37), 1 - T.MathUtils.smoothstep(d, 1780, 1910));
   }
   // Frame the State Opera and the departing train together above Wilsonova.
   const operaView =
-    !preview && mode === 3 && !inBore && d <= 408
-      ? T.MathUtils.smoothstep(d, 155, 275)
-      : 0;
+    scenic && !inBore && d <= 408 ? T.MathUtils.smoothstep(d, 155, 275) : 0;
   if (operaView) {
     eye.lerp(
       new V(-2445, 272 + 97 * T.MathUtils.smoothstep(d, 270, 408), -2415),
@@ -907,7 +927,7 @@ function frame(s) {
   }
   // Look back from Karlínské náměstí towards the western portal.
   const karlinView =
-    !preview && mode === 3 && !inBore && northDistance >= 5182
+    scenic && !inBore && northDistance >= 5182
       ? 1 - T.MathUtils.smoothstep(northDistance, 5280, 5440)
       : 0;
   if (karlinView) {
@@ -915,7 +935,11 @@ function frame(s) {
     eye.y += 180 * karlinView * (1 - karlinView);
     target.lerp(new V(-1270, 211, -3510), karlinView * karlinView);
   }
-  const cab = !preview && (mode === 1 || inBore);
+  if (scenic && inBore) {
+    eye = pos(s - 28, -118, 151);
+    target = pos(s - 7, 0, 30);
+  }
+  const cab = !preview && (mode === 1 || inside);
   const delta = cab ? target.clone().sub(eye) : eye.clone().sub(target);
   const sph = new T.Spherical().setFromVector3(delta);
   sph.theta += yaw;
@@ -936,19 +960,26 @@ function frame(s) {
     scene,
     cab
       ? target
-      : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4).lerp(
-          new V(-1255, 210, -3524),
-          karlinView,
-        ),
+      : scenic && inBore
+        ? target
+        : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4).lerp(
+            new V(-1255, 210, -3524),
+            karlinView,
+          ),
     cab
       ? 0
-      : operaView
-        ? 0.0055 - 0.0049 * operaView
-        : preview
-          ? 0.008
-          : mode === 2
-            ? 0.009
-            : 0.0055,
+      : scenic && inBore
+        ? 0.002
+        : operaView
+          ? 0.0055 - 0.0049 * operaView
+          : preview
+            ? 0.008
+            : mode === 2
+              ? 0.009
+              : 0.0055,
+    scenic && inBore
+      ? { center: pos(s - 7, -0.85, 2.1), side: side(s - 7) }
+      : null,
   );
 }
 let previous = performance.now(),
