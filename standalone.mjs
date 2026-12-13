@@ -26,7 +26,13 @@ const html = readFileSync("dist/index.html", "utf8")
     /<link rel="stylesheet" [^>]+href="([^"]+)">/,
     (_, path) => "<style>" + readFileSync("dist" + path, "utf8") + "</style>",
   );
-const notices = ["LICENSE", "THREE-LICENSE.txt", "FANTOVA.md", "VYSEHRAD.md"]
+const notices = [
+  "LICENSE",
+  "THREE-LICENSE.txt",
+  "FANTOVA.md",
+  "VYSEHRAD.md",
+  "KARLIN.md",
+]
   .map((path) => readFileSync(path, "utf8"))
   .join("\n");
 writeFileSync(

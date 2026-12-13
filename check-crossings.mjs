@@ -133,3 +133,30 @@ for (const line of railLines)
       );
     }
   }
+
+// Neither pedestrian subway may put a parapet through an adjacent track.
+import { hillside } from "./hillside.js";
+const first = structures.length;
+hillside({ ...w.walks, paths: [] }, beam, [], () => false);
+const passages = structures.slice(first);
+for (const line of railLines) {
+  for (const p of line) {
+    if (Math.hypot(p.x - 232, p.z + 3728) > 53) continue;
+    ray.set(p.clone().addScaledVector(up, 2), new V(0, -1, 0));
+    const hit = ray.intersectObjects(passages, false)[0];
+    assert(
+      !hit || hit.distance > 1.82,
+      "Vítkov passage obstructs rail at " + p.toArray(),
+    );
+  }
+}
+for (const i of [5, 11]) {
+  const [a, b] = w.walks.crossing
+    .slice(i - 1, i + 1)
+    .map(([x, y, z]) => new V(x, z + 0.5, -y));
+  for (let j = 0; j <= 10; j++) {
+    ray.set(a.clone().lerp(b, j / 10), up);
+    const roof = ray.intersectObjects(passages, false)[0];
+    assert(roof && roof.distance > 2.4, "Vítkov footway headroom");
+  }
+}

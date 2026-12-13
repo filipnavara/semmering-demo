@@ -1,3 +1,4 @@
+import { hillside } from "./hillside.js";
 import { northApproach } from "./north.js";
 import { night, nightLighting } from "./night.js";
 import { zlichov } from "./zlichov.js";
@@ -119,6 +120,8 @@ const [
   plaster,
   fantova,
   basilica,
+  church,
+  pedestrianPortal,
   figures,
   occlusion,
 ] = await Promise.all([
@@ -134,6 +137,8 @@ const [
   ),
   new GLTFLoader().loadAsync(asset("fantova.glb")),
   new GLTFLoader().loadAsync(asset("vysehrad.glb")),
+  new GLTFLoader().loadAsync(asset("karlin-church.glb")),
+  new GLTFLoader().loadAsync(asset("zizkov-portal.glb")),
   new GLTFLoader().loadAsync(asset("figures.glb")),
   new T.TextureLoader().loadAsync(asset("occlusion.webp")),
 ]);
@@ -148,6 +153,7 @@ const {
   route,
   north,
   vitkov,
+  walks,
   cover,
   street,
   verge,
@@ -187,6 +193,16 @@ scene.add(stone);
 basilica.scene.position.set(-3440.04, 227, -532.125);
 basilica.scene.rotation.y = Math.atan2(-0.9, 15.69);
 scene.add(basilica.scene);
+church.scene.position.set(-1265.51, 186.6, -3554.42);
+church.scene.rotation.y = T.MathUtils.degToRad(-161.1);
+pedestrianPortal.scene.position.set(-873.2, 186.41, -3423.9);
+pedestrianPortal.scene.rotation.y = Math.atan2(33.215, 94.32);
+for (const model of [church.scene, pedestrianPortal.scene]) {
+  model.traverse((o) => {
+    if (o.isMesh) o.castShadow = o.receiveShadow = true;
+  });
+  scene.add(model);
+}
 map.flipY = false;
 map.colorSpace = T.SRGBColorSpace;
 map.anisotropy = 8;
@@ -337,6 +353,11 @@ function onTrack(x, y, z, r) {
         return true;
     }
   return false;
+}
+for (const p of hillside(walks, beam, lamps, onTrack)) {
+  const key = cellKey(p[0], p[2]);
+  if (!railCells.has(key)) railCells.set(key, []);
+  railCells.get(key).push(p);
 }
 for (let i = trees.length - 1; i >= 0; i--) {
   const [x, y, z, H, R] = trees[i];
@@ -863,15 +884,36 @@ function frame(s) {
       floor += elevation(pos(s + 24 + i, 30)) / 13;
     eye.y = Math.max(eye.y, floor + 12);
   }
+  if (!preview && mode === 3 && !inBore) {
+    const steps =
+      T.MathUtils.smoothstep(northDistance, 3220, 3340) *
+      (1 - T.MathUtils.smoothstep(northDistance, 3430, 3540));
+    eye.lerp(pos(s + 19, 68, 52), steps);
+    // Look into the cutting from above the roofs at the Nusle portal.
+    if (d >= 1695)
+      eye.lerp(pos(s + 27, 15, 37), 1 - T.MathUtils.smoothstep(d, 1780, 1910));
+  }
   // Frame the State Opera and the departing train together above Wilsonova.
   const operaView =
-    !preview && mode === 3 ? T.MathUtils.smoothstep(d, 155, 275) : 0;
+    !preview && mode === 3 && !inBore && d <= 408
+      ? T.MathUtils.smoothstep(d, 155, 275)
+      : 0;
   if (operaView) {
     eye.lerp(
       new V(-2445, 272 + 97 * T.MathUtils.smoothstep(d, 270, 408), -2415),
       operaView,
     );
     target.lerp(new V(-2340, 220, -2327), 0.68 * operaView);
+  }
+  // Look back from Karlínské náměstí towards the western portal.
+  const karlinView =
+    !preview && mode === 3 && !inBore && northDistance >= 5182
+      ? 1 - T.MathUtils.smoothstep(northDistance, 5280, 5440)
+      : 0;
+  if (karlinView) {
+    eye.lerp(new V(-1180, 279, -3660), karlinView);
+    eye.y += 180 * karlinView * (1 - karlinView);
+    target.lerp(new V(-1270, 211, -3510), karlinView * karlinView);
   }
   const cab = !preview && (mode === 1 || inBore);
   const delta = cab ? target.clone().sub(eye) : eye.clone().sub(target);
@@ -892,7 +934,12 @@ function frame(s) {
   water(d, performance.now() / 1000);
   photograph(
     scene,
-    cab ? target : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4),
+    cab
+      ? target
+      : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4).lerp(
+          new V(-1255, 210, -3524),
+          karlinView,
+        ),
     cab
       ? 0
       : operaView

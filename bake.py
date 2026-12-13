@@ -1,4 +1,4 @@
-import yard
+import yard, vitkov as hillside
 import sys, json, gzip, zipfile, numpy as np
 from pathlib import Path
 from scipy.ndimage import map_coordinates, gaussian_filter1d
@@ -298,6 +298,13 @@ for k, b in tiles:
         along = (xy - route[0]) @ axis
         across = (xy - route[0]) @ [0.907, -0.422]
         mask &= ~((abs(along) < 175) & (across > -43) & (across < 46))
+    # Saints Cyril and Methodius, local Y points from the square to the choir.
+    if np.linalg.norm(b + 125 - [-1254, 3522]) < 230:
+        local = b + xyz.mean(axis=1)[:, [0, 2]] / 100 - [-1265.51, 3554.42]
+        axis = np.radians(-161.1)
+        u = local @ [np.cos(axis), np.sin(axis)]
+        v = local @ [-np.sin(axis), np.cos(axis)]
+        mask &= ~((abs(u) < 18.1) & (v > -7) & (v < 75))
     # Replace the survey shell with the detailed basilica at Vyšehrad.
     if np.linalg.norm(b + 125 - [-3418, 531]) < 225:
         local = b + xyz.mean(axis=1)[:, [0, 2]] / 100 - [-3440.04, 532.125]
@@ -434,6 +441,7 @@ surface += (roof - surface) * np.clip(
     (39 - abs(np.linspace(-36, 70, 54) - 6)) / 22, 0, 1
 )
 vitkov = np.stack([xy[:, :, 0], surface, -xy[:, :, 1]], axis=2).round(3)
+original = grid.copy()
 yard.grade(grid, base, tracks, route, z)
 yard.grade(grid, base, [], north[:, :2], north[:, 2])
 # Leave space beyond the lining so the hillside cannot enter the bore
@@ -470,6 +478,7 @@ grid[iy[mask], ix[mask]] = np.minimum(
     grid[iy[mask], ix[mask]], 298.39 - 0.066 * along[mask] - 0.55
 )
 yard.under_flyover(grid, base)
+walks = hillside.paths(tiles, grid, base, north, original)
 # Cluster low plants along the visible grass verges. Avoid tracks,
 # street paving and the elevated structures.
 rng = np.random.default_rng(128)
@@ -516,6 +525,7 @@ for name, data in [
                 prefix=prefix,
                 north=(north[:, [0, 2, 1]] * [1, 1, -1]).round(3).tolist(),
                 vitkov=vitkov.tolist(),
+                walks=walks,
                 base=base.tolist(),
                 w=grid.shape[1],
                 h=len(grid),
