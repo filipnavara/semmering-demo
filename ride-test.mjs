@@ -109,6 +109,10 @@ try {
     await seek(d);
     assert.equal(await page.textContent("#camera"), "Scenic");
   }
+  await seek(6514);
+  assert.equal(await page.textContent("#place"), "Nová budova Národního muzea");
+  await seek(18393);
+  assert.equal(await page.textContent("#place"), "Waltrovka");
   await seek(6650);
   assert.equal(await page.textContent("#place"), "Národní muzeum");
   await seek(7164);

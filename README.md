@@ -36,6 +36,7 @@ The line badge and destination boards change automatically at the stops. Selecti
 - At 5.23 km, Scenic view looks from Karlínské náměstí past the twin spires of Saints Cyril and Methodius. The camera returns to the train on the approach to hlavní nádraží.
 - At 5.44 km, the view opens out across Vítkov to the Žižkov TV Tower.
 - At 6.42–6.47 km, Scenic view frames the State Opera and the departing train. The model uses the IPR building dimensions with simplified sculpture and architectural details based on [the front elevation](https://www.brouzdak.cz/pamatky/historicke-objekty/statni-opera-praha) and [a side view](https://www.sedesatka.cz/obrazek/5f2be2043d3ca/statni-opera-praha---zdroj-ctk%2C-kamaryt-michal_590x394.jpeg).
+- At 6.51–6.55 km, Scenic view passes the [New Building of the National Museum](https://prague.eu/en/architecture-1958-89-national-assembly/). The former Federal Assembly's glazed upper storeys bridge over the old exchange. Look through the opening to the roof below.
 - At 6.56–6.81 km, Scenic view sweeps across Wenceslas Square past the National Museum (Národní muzeum). Look for the fountain and the gilded dome at 6.65 km.
 - At 7.16 km, Scenic faces the rose window and twin spires of St. Ludmila’s Basilica on náměstí Míru. The live train capsule returns as the camera rejoins the Vinohrady tunnel.
 - At 9.85 km, look beyond the river launches and the trusses for Petřín and Prague Castle. Try the same view at night for the floodlit skyline.
@@ -43,6 +44,8 @@ The line badge and destination boards change automatically at the stops. Selecti
 - At 12.03 km, turn the Aerial camera toward Dobříšská to see the [Zlíchov road tunnel](https://commons.wikimedia.org/wiki/Category:Zl%C3%ADchovsk%C3%BD_tunel). The model includes both ends, short recessed linings and the slip road above the south end. The underground roadway is omitted.
 
 - At 13.70 and 14.35 km, Scenic pulls out for broadside views of the lower and upper Hlubočepy viaducts.
+
+- At 18.10–18.63 km, Scenic view follows the railway past [Waltrovka](https://www.archiweb.cz/en/n/press/waltrovka). Look for Dynamica, the twin rounded towers of Aviatica, the two Mechanica offices and Walter. The camera rises over the platform for the final stop.
 
 The chimney stacks, skylights, mouldings and courtyard gardens are procedural. Run `python3 courtyards.py` with NumPy, SciPy and Shapely 2.1 to regenerate the garden locations from the baked city mesh.
 
@@ -73,6 +76,7 @@ The binary data in public/ is ready to use. To repeat the optional conversion, r
 - [Fantova budova](FANTOVA.md) from Streets of Prague, with photographic details by Lynx1211 and ŠJů. See the linked credits for source photographs and licenses. The model is CC BY-SA 4.0.
 
 - City tiles, passenger figures, façade and vegetation textures, and lower viaduct from [Streets of Prague](https://github.com/jonasjancarik/streets-of-prague). See its [asset notes](https://github.com/jonasjancarik/streets-of-prague/blob/main/assets/SOURCES.md). This project includes the AGPL-3.0 license in LICENSE.
+- The New Building and Waltrovka models in `modern.js` use simplified [OpenStreetMap](https://www.openstreetmap.org/copyright) footprints and building parts, with tower outlines and roof elevations from the local IPR building mesh. Coordinates in `modern-sites.json` are east and south in metres. Facade rhythms, entrance lettering, roof equipment, lighting and some heights are illustrative. The Waltrovka treatment covers the five main office buildings. Surrounding housing retains the ordinary city geometry.
 - Terrain, buildings, railway survey (DTM DI), bridge surveys, vegetation and streets use datový podklad © [IPR Praha](https://geoportalpraha.cz/), CC BY. Surface data © [ČÚZK](https://geoportal.cuzk.cz/), CC BY 4.0.
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Route adapted from [PID / ROPID open data](https://pid.cz/o-systemu/opendata/), CC BY 4.0.

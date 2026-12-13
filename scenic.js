@@ -129,7 +129,8 @@ const ridge = [
 // then cross Wilsonova and arc around the basilica on náměstí Míru.
 const vinohrady = [
   [315, -2445, 292, -2415, -2325, 219, -2325],
-  [405, -2535, 338, -2380, -2430, 232, -2220],
+  [390, -2525, 277, -2378, -2394, 223, -2260],
+  [424, -2552, 277, -2322, -2405, 222, -2250],
   [495, -2620, 300, -2270, -2490, 228, -2150],
   [565, -2550, 282, -2300, -2490, 227, -2150],
   [660, -2390, 330, -2320, -2480, 226, -2147],
@@ -186,7 +187,7 @@ export function vinohradyTour(d, eye, target, aspect) {
     const widen =
       T.MathUtils.smoothstep(d, 855, 960) *
         (1 - T.MathUtils.smoothstep(d, 1140, 1240)) +
-      T.MathUtils.smoothstep(d, 405, 490) *
+      T.MathUtils.smoothstep(d, 320, 390) *
         (1 - T.MathUtils.smoothstep(d, 660, 765));
     eye.lerp(target, -widen * (0.8 / aspect - 1));
   }
@@ -301,4 +302,22 @@ export function trackside(pos, smichov, end, height) {
     );
     return { eye: site.eye.clone(), target };
   };
+}
+
+// Keep the railway in the foreground as the train passes the offices.
+const waltrovka = [
+  [7180, -5980, 357, 623, -6040, 287, 475],
+  [7320, -6090, 371, 634, -6180, 284, 469],
+  [7470, -6250, 360, 635, -6302, 282, 463],
+  [7615, -6388, 361, 634, -6449, 283, 457],
+  [7740, -6542, 362, 626, -6585, 284, 451],
+  [7850, -6710, 393, 569, -6666, 290, 443],
+  [7950, -6795, 417, 531, -6709, 292, 437],
+  [8090, -6850, 342, 570, -6880, 294, 445],
+];
+export function waltrovkaTour(s, eye, target, aspect) {
+  const weight = flight(waltrovka, s, eye, target);
+  if (weight && aspect < 1.1)
+    eye.lerp(target, -weight * (1.1 / aspect - 1) * 0.52);
+  return weight;
 }

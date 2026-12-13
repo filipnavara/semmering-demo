@@ -1,3 +1,4 @@
+import { clearModern, modernLandmarks } from "./modern.js";
 import * as zvahov from "./zvahov.js";
 import { gradeWilsonova } from "./wilsonova.js";
 import { clearBridgeSites } from "./corridor.js";
@@ -21,6 +22,7 @@ import {
   spans,
   ridgeTour,
   vinohradyTour,
+  waltrovkaTour,
 } from "./scenic.js";
 import { hillside } from "./hillside.js";
 import { northApproach } from "./north.js";
@@ -323,6 +325,7 @@ async function addSection(id, city) {
     clearMuseum(g);
     clearBasilica(g);
     clearBridgeSites(g);
+    clearModern(g);
     rooftops(scene, g, elevation);
     mesh(g, buildings);
   }
@@ -341,6 +344,7 @@ await addSection("opening", opening);
 $("loadingStage").textContent = "Preparing the train…";
 await yieldTask();
 stateOpera(scene);
+modernLandmarks(scene);
 let seed = 881;
 function rand() {
   seed = (seed * 16807) % 2147483647;
@@ -1070,8 +1074,13 @@ function frame(s, speed) {
     target = pos(s - 7, 0, 30);
   }
   const vinohradyView = scenic ? vinohradyTour(d, eye, target, cam.aspect) : 0;
+  const waltrovkaView = scenic ? waltrovkaTour(s, eye, target, cam.aspect) : 0;
   const touring = scenic
-    ? Math.max(vinohradyView, ridgeTour(northDistance, eye, target))
+    ? Math.max(
+        waltrovkaView,
+        vinohradyView,
+        ridgeTour(northDistance, eye, target),
+      )
     : 0;
   const cab = !preview && (mode === 1 || inside);
   const delta = cab ? target.clone().sub(eye) : eye.clone().sub(target);
@@ -1138,7 +1147,7 @@ function frame(s, speed) {
   sail(d);
   sun.target.position
     .copy(at(s))
-    .lerp(target, Math.max(operaView, vinohradyView));
+    .lerp(target, Math.max(operaView, vinohradyView, waltrovkaView));
   sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
   water(d, performance.now() / 1000);
   // The cutaway fades as the camera leaves the train for a landmark.
@@ -1284,6 +1293,10 @@ function tick(now) {
   if (transfer)
     $("place").textContent +=
       distance === central ? " · S2 → S7" : " · S7 → S65";
+  if (!preview && mode === 3 && fromCentral >= 365 && fromCentral < 435)
+    $("place").textContent = "Nová budova Národního muzea";
+  if (!preview && mode === 3 && local >= 7320 && local < 7850)
+    $("place").textContent = "Waltrovka";
   if (!preview && mode === 3 && fromCentral >= 435 && fromCentral <= 690)
     $("place").textContent = "Národní muzeum";
   if (!preview && mode === 3 && fromCentral >= 880 && fromCentral <= 1200)
