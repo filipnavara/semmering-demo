@@ -1,3 +1,4 @@
+import landingPlans from "./landings.json" with { type: "json" };
 import { transverse, forecourt, stationJoint } from "./wilsonova.js";
 import { corridorBridges } from "./corridor.js";
 import * as T from "three";
@@ -120,7 +121,13 @@ export function upperViaduct(pos, mesh) {
   return mesh(g, mat);
 }
 
-export function roadBridges(beam, mesh, lamps = [], level) {
+export function roadBridges(
+  beam,
+  mesh,
+  lamps = [],
+  level,
+  planLanding = ({ id }) => landingPlans[id],
+) {
   const clearance = [];
   const asphalt = 0x5b5e61,
     concrete = 0xaea99d,
@@ -144,6 +151,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
       openEnds = 0,
       merge = false,
       station = false,
+      dividedStart = false,
       elevatedEnd = false,
       squareEnd = false,
       opening,
@@ -186,6 +194,8 @@ export function roadBridges(beam, mesh, lamps = [], level) {
       if (!station) landings.push(0);
       if (!elevatedEnd) landings.push(axis.length - 1);
     }
+    const offset = tram ? -3.2 : 0;
+    const approaches = [];
     for (const i of landings) {
       // Correct small survey offsets, keeping the deck above the higher
       // lane on a cambered road. Do not follow cliffs outside the road.
@@ -197,6 +207,27 @@ export function roadBridges(beam, mesh, lamps = [], level) {
       );
       p.y = h + Math.min(0.32, high - h) + 0.06;
     }
+    for (const i of landings) {
+      const p = axis[i];
+      const id = [p.x, -p.z].map((x) => x.toFixed(2)).join(",");
+      const dir = cross[i]
+        .clone()
+        .cross(new T.Vector3(0, 1, 0))
+        .multiplyScalar(i === 0 ? 1 : -1);
+      const [rows, shift, scale, lift, median = 0] = planLanding({
+        id,
+        divided: i === 0 && dividedStart,
+        axis: p.clone(),
+        neighbor: axis[i === 0 ? 1 : i - 1].clone(),
+        cross: cross[i],
+        dir,
+        curb,
+        offset,
+        lanes,
+      }) ?? [6, 0, 1, 0];
+      approaches.push({ i, dir, rows, shift, scale, lift, median });
+    }
+    for (const { i, lift } of approaches) axis[i].y += lift;
     for (let i = 1; i < axis.length; i++) {
       const count = Math.ceil(axis[i - 1].distanceTo(axis[i]) / 4);
       for (let j = 0; j <= count; j++)
@@ -207,7 +238,6 @@ export function roadBridges(beam, mesh, lamps = [], level) {
               .toArray(),
           );
     }
-    const offset = tram ? -3.2 : 0;
     const panel = (color, a, b, c, d) => {
       if (!layers.has(color)) layers.set(color, []);
       layers.get(color).push(a, b, c, a, c, d);
@@ -215,19 +245,20 @@ export function roadBridges(beam, mesh, lamps = [], level) {
     if (merge) forecourt(panel, beam, lamps, clearance, level);
     // Feather the last few metres into the actual pavement across
     // the whole carriageway, including the shoulders. Close exposed edges.
-    for (const i of landings) {
-      const dir = cross[i]
-        .clone()
-        .cross(new T.Vector3(0, 1, 0))
-        .multiplyScalar(i === 0 ? 1 : -1);
-      const cols = 2 * Math.ceil(width),
-        rows = 6;
+    for (const { i, dir, rows, shift, scale, median } of approaches) {
+      const cols = 2 * Math.ceil(width);
       // Use the far edge as the grade target. A dip in a terrain cell
       // between the bank and the deck must not put a kink in the road.
       const point = (fraction, k) => {
         const t = k / rows;
-        const start = at(i, fraction * width);
-        const end = at(i, offset + fraction * curb).addScaledVector(dir, rows);
+        const start = at(i, offset + fraction * curb);
+        const end = at(
+          i,
+          offset +
+            shift +
+            fraction * curb * scale +
+            Math.sign(fraction) * median,
+        ).addScaledVector(dir, rows);
         const target = level(end) + 0.02;
         end.y = Math.max(target, start.y - rows * 0.14);
         const p = start.lerp(end, t);
@@ -258,7 +289,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
           const x = (j - lanes / 2) * laneWidth;
           const median = lanes >= 4 && j === lanes / 2;
           const mark = (dx, k) => {
-            const f = (x + dx) / T.MathUtils.lerp(width, curb, k / rows);
+            const f = (x + dx) / curb;
             const p = point(f, k);
             p.y += 0.035;
             return p;
@@ -651,10 +682,11 @@ export function roadBridges(beam, mesh, lamps = [], level) {
       [-4155.2, -1211.4, 212.24],
       [-4136.6, -1212, 209.97],
       [-4131.8, -1211.5, 208.83],
+      [-4128, -1210, 208.01],
     ],
     4.15,
     2,
-    { depth: 0.5 },
+    { depth: 0.5, ends: [1, 2] },
   );
   deck(
     [

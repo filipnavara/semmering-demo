@@ -221,7 +221,18 @@ export function corridorBridges(deck, beam) {
 
   // Strakonická over the stream and the approach link on the west bank.
   span([-4164.09, -1942.74, 195.42], [-4152.11, -1902.76, 195.93], 5.2, 2, 1);
-  span([-4216.97, -1915.44, 199.63], [-4224.89, -1930.65, 199.72], 8.3, 4);
+  deck(
+    [
+      [-4209, -1901, 199.1],
+      [-4214, -1910, 201.1],
+      [-4216.97, -1915.44, 201.1],
+      [-4224.89, -1930.65, 199.72],
+      [-4226.28, -1933.31, 199.56],
+    ],
+    8.3,
+    4,
+    { depth: 0.68, ends: [2, 3] },
+  );
   span([-4239, -1884, 194.37], [-4257.11, -1917.57, 194.45], 3.3, 1);
   // The flying ramps at Barrandov. Keep the lower railway clear where
   // the southbound ramp curls back towards the river.
@@ -282,8 +293,8 @@ export function corridorBridges(deck, beam) {
   // Carry the interchange across the Vltava to the opposite bank.
   viaduct(
     [
-      [-4262, -2126, 200.52],
-      [-4256.4, -2145.8, 200.82],
+      [-4252.5, -2126, 200.52],
+      [-4250.5, -2145.8, 200.82],
       [-4247, -2174, 201.09],
       [-4231.5, -2209, 201.62],
       [-4216, -2245, 202.08],
@@ -299,6 +310,7 @@ export function corridorBridges(deck, beam) {
     8,
     [1, 2, 3, 4, 5, 6, 7, 8, 9],
     {
+      dividedStart: true,
       depth: 2.05,
       abutments: [0, 11],
       opening: (i, f) => (i === 3 || i === 4) && f === 1,

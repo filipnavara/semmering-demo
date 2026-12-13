@@ -2,6 +2,8 @@
   "name": "semmering",
   "type": "module",
   "scripts": {
+    "fit-roads": "node check-landings.mjs --write",
+    "check-roads": "node --test landing-fit.test.mjs && node check-landings.mjs && node check-crossings.mjs",
     "dev": "vite",
     "build": "vite build",
     "standalone": "npm run build && node standalone.mjs",

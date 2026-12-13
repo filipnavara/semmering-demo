@@ -6,9 +6,27 @@ Distances are approximate positions on the ride from Praha-Vysočany. For bridge
 
 All 2,213 sample points on the 74 mapped road bridge paths within 300 m of the ride fall on modeled asphalt within the 0.5 m edge tolerance. This includes all 16 paths that cross the ride directly. Separate carriageways can share a deck.
 
-### Road connections
+### Rules for joining roads to bridges
 
-At a typical street connection the deck has a six-metre transition to the pavement, sampled on the same terrain triangles used by the street renderer. The two Wilsonova ramps instead meet the main bridge at a shared elevated joint. Its outside lanes taper over the next 62 m.
+The road check enumerates the 72 ordinary approaches from the actual deck definitions. It covers 174 lane centres, including the outermost lanes. It also checks the three custom station joints separately. These checks complement the plan survey, which cannot detect height errors or a road ending just beyond the deck.
+
+1. **Identify the connected road and its level.** Use the surveyed path and direction. Keep bridge decks, tunnel floors and ground separate. At one plan coordinate, several triangles may be valid. For this demo the street index picks asphalt closest to the intended ground elevation. A line painted on terrain or another deck below cannot substitute for a connection.
+2. **Follow each lane across the joint.** A road centreline can lie in a median. For each lane, require street triangles at the proposed landing and one metre farther along. Sample the intermediate bank every metre so a sound endpoint cannot hide a hump or dip.
+3. **Fit the simplest transition that passes.** Start with six metres. Search up to 16 m, varying lateral offset, width and terminal lift. Allow median separation only on a known divided approach. Limit sideways movement to 20% of the transition length and target a grade of at most 14%. These are visual tolerances for the model. The fitter leaves a passing default alone.
+4. **Treat branches as geometry.** Where paths separate at a fork, build the shared cross section once. Use those vertices for the entering and leaving lanes, and carry the lane boundaries through the split. Keep kerbs and railings out of the diverging lane. Wilsonova uses a dedicated station section. The 27 other fitted transitions use the ordinary deck builder.
+5. **Verify the final mesh.** Cast rays onto asphalt just inside the seam and compare against the street triangle on the other side within 15 cm. Inspect intermediate samples for missing asphalt, steps and terrain intrusion. The test stops on unresolved lanes. The ordinary checks sample lane centres and do not certify every shoulder, stripe, road connection outside the approaches or possible obstruction.
+
+Run `npm run fit-roads` after changing the baked streets, terrain or bridge geometry. It writes the passing adjustments to `landings.json`, keyed by endpoint in metres east and north. Each tuple stores length, sideways shift, width ratio, height adjustment and half the median gap. Run `npm run check-roads` to reproduce the fit, check the stored adjustments and run the crossing tests. The browser only reads the small table of adjustments.
+
+#### Applying this in Streets of Prague
+
+The useful place for the independent check is after tile clipping and mesh generation. Keep the existing surface fit in `pipeline/road_ribbons.py` and the consecutive width samples in `pipeline/bridge_joins.py`. Use the joined driving edge to supply the intended level and lane offsets. Query both neighbouring tiles at boundaries. Compare the resulting deck, drivable surface and terrain with the same lane probes, and report edge ID, lane, distance and failing triangle layer. Include a split where a single road becomes two ramps, a stacked crossing, a missing outside lane and a road over a cutting in the small tile fixtures.
+
+The station passage is a separate issue. Before draping access paths, check whether their source level or connection to platform stairs places them underground. Flag ambiguous paths crossing multiple railway tracks for review and preserve genuine level crossings. The demo masks the known passage footprint locally. The automatic approach fitter does not infer pedestrian levels.
+
+### Wilsonova details
+
+The two Wilsonova ramps instead meet the main bridge at a shared elevated joint. Its outside lanes taper over the next 62 m.
 
 At the station, a continuous six-lane approach splits into the main road and both ramps. Its cross sections, lane markings and street furniture are approximate. The test samples the three joints and checks the terrain against the pavement every two metres along the approach.
 

@@ -1,3 +1,4 @@
+import { streetIndex } from "./landing-fit.mjs";
 import { gradeWilsonova, stationPoint } from "./wilsonova.js";
 import { roadLevel } from "./terrain.js";
 import { gunzipSync } from "node:zlib";
@@ -76,42 +77,8 @@ const surfaces = structures
   .filter((o) => o.geometry.attributes.color);
 // Probe the overlapping metre of asphalt at each end against the baked
 // street itself, so a valid deck suspended above a missing tile fails.
-const streetData = gunzipSync(readFileSync("public/streets.bin"));
-function streetAt(x, n) {
-  const point = new V(x, 0, n),
-    a = new V(),
-    b = new V(),
-    c = new V(),
-    bary = new V();
-  for (let i = 0; i < streetData.length;) {
-    const u = streetData.readFloatLE(i),
-      v = streetData.readFloatLE(i + 4),
-      count = streetData.readUInt32LE(i + 8);
-    const start = i + 12;
-    i = start + 7 * count;
-    if (x < u || x > u + 250 || n < v || n > v + 250) continue;
-    const read = (out, j) => {
-      const k = start + j * 6;
-      out.set(
-        u + streetData.readInt16LE(k) / 100,
-        0,
-        v + streetData.readInt16LE(k + 2) / 100,
-      );
-      return 180 + streetData.readInt16LE(k + 4) / 100 + 0.032;
-    };
-    for (let j = 0; j < count; j += 3) {
-      if (streetData[start + 6 * count + j] !== 3) continue;
-      const h0 = read(a, j),
-        h1 = read(b, j + 1),
-        h2 = read(c, j + 2);
-      if (
-        T.Triangle.getBarycoord(point, a, b, c, bary) &&
-        Math.min(bary.x, bary.y, bary.z) >= 0
-      )
-        return h0 * bary.x + h1 * bary.y + h2 * bary.z;
-    }
-  }
-}
+const lookup = streetIndex(gunzipSync(readFileSync("public/streets.bin")));
+const streetAt = (x, n) => lookup(x, n, pavement({ x, z: -n }));
 for (const [x, n] of [
   ...[-9, -5, -2, 2, 5, 9].map((d) => {
     const p = stationPoint(2649, 1.15 + d, 210);
