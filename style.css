@@ -213,7 +213,7 @@ dialog {
 .station:nth-child(2) button {
   transform: translateX(-8px);
 }
-.station:nth-child(5) button {
+.station:nth-child(6) button {
   transform: translateX(calc(-100% + 8px));
 }
 dialog {
@@ -288,9 +288,6 @@ a {
   #caption {
     font-size: 11px;
   }
-  .station:nth-child(4) button {
-    transform: translateX(-74%);
-  }
 }
 
 body.night #panel,
@@ -331,5 +328,20 @@ body.night #night {
     min-width: 31px;
     width: 31px;
     padding: 4px;
+  }
+}
+
+.station:nth-child(5) button {
+  transform: translateX(-78%);
+}
+@media (max-width: 710px) {
+  #line {
+    margin-bottom: 43px;
+  }
+  .station:nth-child(odd) button {
+    top: 30px;
+  }
+  .station:nth-child(5) button {
+    transform: translateX(-50%);
   }
 }

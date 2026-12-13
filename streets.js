@@ -2,7 +2,7 @@ import * as T from "three";
 
 // Vertices are clipped against the city's terrain triangles at bake time.
 // Small layer offsets keep the grooves, steel rail heads and paint distinct.
-export function streets(buffer, mesh, grit, occlusion, base) {
+export function streets(buffer, mesh, grit, occlusion, base, extent) {
   const data = new DataView(buffer);
   const colors = [
     0, 0xbeb9ad, 0x89857e, 0x68696a, 0x817c73, 0xeee9d9, 0x242527, 0xc0c3bf,
@@ -15,6 +15,7 @@ export function streets(buffer, mesh, grit, occlusion, base) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.grit = { value: grit };
     shader.uniforms.shade = { value: occlusion };
+    shader.uniforms.extent = { value: extent };
     shader.uniforms.base = { value: new T.Vector2(...base) };
     shader.vertexShader =
       "varying vec2 world;\n" +
@@ -23,12 +24,12 @@ export function streets(buffer, mesh, grit, occlusion, base) {
         "#include <begin_vertex>\nworld=position.xz*vec2(1.,-1.);",
       );
     shader.fragmentShader =
-      "varying vec2 world;uniform vec2 base; uniform sampler2D grit,shade;\n" +
+      "varying vec2 world;uniform vec2 base,extent; uniform sampler2D grit,shade;\n" +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
      float n=texture2D(grit,world*.32).r+texture2D(grit,world*.045).r;
-     diffuseColor.rgb*=(.61+.39*n)*(1.-texture2D(shade,(world-base)/7750.).r);
+     diffuseColor.rgb*=(.61+.39*n)*(1.-texture2D(shade,(world-base)/extent).r);
    `,
       );
   };

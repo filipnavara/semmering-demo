@@ -190,8 +190,15 @@ def build(root):
         )
         / 100
     )
-    tree = cKDTree(np.array(world["route"])[:, [0, 2]] * [1, -1])
-    roof = triangles(np.array(world["cover"])[:, :, [0, 2, 1]] * [1, -1, 1])
+    tree = cKDTree(np.array(world["route"] + world["north"])[:, [0, 2]] * [1, -1])
+    roof = np.vstack(
+        [
+            triangles(np.array(world[key])[:, :, [0, 2, 1]] * [1, -1, 1])
+            for key in ("cover", "vitkov")
+        ]
+    )
+    north_start = len(world["route"])
+    rail_level = np.array(world["route"] + world["north"])[:, 1]
     # These elevated roads are included in the otherwise ground-level
     # paving polygons. Drop their paint and asphalt below the bridge decks.
     overhead = [
@@ -214,7 +221,7 @@ def build(root):
     ]
     output = bytearray()
     counts = np.zeros(8, int)
-    for i, j in np.ndindex(31, 31):
+    for i, j in np.ndindex((world["w"] - 1) // 62, (world["h"] - 1) // 62):
         origin = base + np.array([i, j]) * 250
         if tree.query(origin + 125)[0] > 480:
             continue
@@ -247,6 +254,10 @@ def build(root):
         if mask.any():
             r, k = tree.query(xyz[:, :, :2].mean(1))
             ok &= ~((k >= 236) & (k < 816) & (r < 14) & (xyz[:, :, 2].mean(1) < 218))
+            inside_vitkov = (k >= north_start + 1896) & (k <= north_start + 2570)
+            ok &= ~(
+                inside_vitkov & (r < 22) & (xyz[:, :, 2].mean(1) < rail_level[k] + 8)
+            )
         for footprint, ceiling in overhead:
             if footprint.distance(sh.Point(origin + 125)) < 180:
                 x, y, z = xyz.mean(1).T

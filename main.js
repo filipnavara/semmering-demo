@@ -1,3 +1,4 @@
+import { northApproach } from "./north.js";
 import { night, nightLighting } from "./night.js";
 import { zlichov } from "./zlichov.js";
 import { omitOperaShell, stateOpera } from "./opera.js";
@@ -145,17 +146,22 @@ const {
   rails,
   chunks,
   route,
+  north,
+  vitkov,
   cover,
   street,
   verge,
 } = JSON.parse(new TextDecoder().decode(world));
-const points = route.map((p) => new V(...p)),
-  end = prefix + 7916;
-const stops = [0, prefix, prefix + 4570, end];
+// Keep the original chainage relative to Smíchov for the scenery.
+const points = north.concat(route).map((p) => new V(...p)),
+  central = north.length * 2,
+  smichov = central + prefix,
+  end = smichov + 7916;
+const stops = [0, central, smichov, smichov + 4570, end];
 $("seek").max = end;
 
 function at(s) {
-  s += prefix;
+  s += smichov;
   const i = Math.max(0, Math.min(points.length - 2, Math.floor(s / 2)));
   return points[i].clone().lerp(points[i + 1], s / 2 - i);
 }
@@ -209,12 +215,11 @@ for (let j = 0; j < h - 1; j += 124)
     g.computeVertexNormals();
     mesh(g, land, scene, false);
   }
-// Street level over the three Vinohrady bores. Use the same aerial
-// texture coordinates as the surrounding terrain.
-{
-  const cols = cover[0].length;
-  const g = new T.PlaneGeometry(1, 1, cols - 1, cover.length - 1);
-  cover.forEach((row, j) =>
+// Keep the ground above both tunnel systems intact.
+for (const roof of [cover, vitkov]) {
+  const cols = roof[0].length;
+  const g = new T.PlaneGeometry(1, 1, cols - 1, roof.length - 1);
+  roof.forEach((row, j) =>
     row.forEach(([x, y, z], i) => {
       const n = j * cols + i;
       g.attributes.position.setXYZ(n, x, y, z);
@@ -311,6 +316,13 @@ for (let d = 430; d < 1670; d += 2) {
   if (!railCells.has(key)) railCells.set(key, []);
   railCells.get(key).push([p.x, p.y, p.z]);
 }
+for (let d = 3776; d < 5160; d += 3)
+  for (const offset of [-6, -2, 2, 10, 14, 18]) {
+    const p = pos(d - smichov, offset);
+    const key = cellKey(p.x, p.z);
+    if (!railCells.has(key)) railCells.set(key, []);
+    railCells.get(key).push([p.x, p.y, p.z]);
+  }
 function onTrack(x, y, z, r) {
   for (let i = -1; i <= 1; i++)
     for (let j = -1; j <= 1; j++) {
@@ -334,8 +346,9 @@ for (let i = trees.length - 1; i >= 0; i--) {
     trees.splice(i, 1);
 }
 occlusion.flipY = false;
-streets(roads, mesh, plaster, occlusion, base);
-shadeTerrain(land, trees, base, plaster, occlusion);
+const extent = new T.Vector2((w - 1) * step, (h - 1) * step);
+streets(roads, mesh, plaster, occlusion, base, extent);
+shadeTerrain(land, trees, base, plaster, occlusion, extent);
 const palette = [
   0x67733c, 0x7d8848, 0x526540, 0x88924e, 0x485635, 0x788345, 0x969650,
 ];
@@ -386,6 +399,17 @@ const { headlight } = buildApproach({
   strip,
   sign,
   mesh,
+});
+northApproach({
+  pos,
+  smichov,
+  central,
+  beam,
+  mesh,
+  lamps,
+  sign,
+  onTrack,
+  tracks: trackLines,
 });
 buildRailway(scene, trackLines, beam, rand, points);
 for (let s = -120; s < 8040; s += 4) {
@@ -557,11 +581,12 @@ const kits = {
 };
 for (const [type, items] of groups.values())
   batch(kits[type][0], items, kits[type][1]);
-passengers(figures, mesh, pos, prefix, rand, groups);
+passengers(figures, mesh, pos, prefix, rand, groups, smichov);
 groups.clear();
 // Park a paired regional unit on the adjacent surveyed platform track.
 for (const [start, x] of [
   [54 - prefix, 14],
+  [42 - smichov, 14.55],
   [26, 9.4],
 ]) {
   for (let i = 0; i < 2; i++) {
@@ -754,14 +779,18 @@ const lowBridges = [
 ];
 function frame(s) {
   const d = s + prefix;
-  const inBore = d > 408 && d < 1695;
+  const northDistance = d + central;
+  const vitkovBore = northDistance > 3735 && northDistance < 5182;
+  const inBore = (d > 408 && d < 1695) || vitkovBore;
   if ($("camera").disabled !== inBore) {
     $("camera").disabled = inBore;
     ui();
   }
-  const darkness =
-    T.MathUtils.smoothstep(d, 465, 516) *
-    (1 - T.MathUtils.smoothstep(d, 1580, 1642));
+  const darkness = vitkovBore
+    ? T.MathUtils.smoothstep(northDistance, 3780, 3835) *
+      (1 - T.MathUtils.smoothstep(northDistance, 5095, 5150))
+    : T.MathUtils.smoothstep(d, 465, 516) *
+      (1 - T.MathUtils.smoothstep(d, 1580, 1642));
   ambient.intensity = T.MathUtils.lerp(
     night.value ? 0.61 : 1.42,
     0.15,
@@ -797,8 +826,17 @@ function frame(s) {
     target = pos(s - 5, 0, 1.3);
   }
   if (!preview && mode === 0 && !inBore) {
-    if (d < 245)
-      eye.lerp(pos(s - 42, 2.1, 7.35), 1 - T.MathUtils.smoothstep(d, 155, 245));
+    if (northDistance < 330)
+      eye.lerp(
+        pos(s - 42, 1.3, 5.75),
+        1 - T.MathUtils.smoothstep(northDistance, 212, 330),
+      );
+    if (d > -250 && d < 245)
+      eye.lerp(
+        pos(s - 42, 2.1, 7.35),
+        T.MathUtils.smoothstep(d, -250, -115) *
+          (1 - T.MathUtils.smoothstep(d, 155, 245)),
+      );
     if (d > 1640 && d < 2350)
       eye = pos(
         s - 43,
@@ -919,38 +957,49 @@ function tick(now) {
     return;
   }
   lastFrame = key;
-  const local = distance - prefix;
+  const local = distance - smichov;
+  const fromCentral = distance - central;
   $("place").textContent = preview
     ? "Hlubočepy viaduct"
-    : distance < 480
-      ? "Praha hlavní nádraží"
-      : distance < 1632
-        ? "Vinohrady tunnel"
-        : distance < 2450
-          ? "Nusle"
-          : distance < 3400
-            ? "Vyšehrad"
-            : distance < 4020
-              ? "Vltava · Vyšehrad bridge"
-              : local < -180
-                ? "Smíchov"
-                : local < 135
-                  ? "Praha-Smíchov"
-                  : local < 2720
-                    ? "Smíchov"
-                    : local < 3140
-                      ? "Lower viaduct"
-                      : local < 3450
-                        ? "Hlubočepy"
-                        : local < 3710
-                          ? "Upper viaduct"
-                          : local < 4750
-                            ? "Praha-Žvahov"
-                            : local < 6200
-                              ? "Dívčí hrady"
-                              : "Praha-Jinonice";
+    : distance < 490
+      ? "Praha-Vysočany"
+      : distance < 2070
+        ? "Libeň"
+        : distance < 3735
+          ? "Nové spojení"
+          : distance < 5182
+            ? "Vítkov tunnel"
+            : distance < 5730
+              ? "Nové spojení · Žižkov"
+              : fromCentral < 480
+                ? "Praha hlavní nádraží"
+                : fromCentral < 1632
+                  ? "Vinohrady tunnel"
+                  : fromCentral < 2450
+                    ? "Nusle"
+                    : fromCentral < 3400
+                      ? "Vyšehrad"
+                      : fromCentral < 4020
+                        ? "Vltava · Vyšehrad bridge"
+                        : local < -180
+                          ? "Smíchov"
+                          : local < 135
+                            ? "Praha-Smíchov"
+                            : local < 2720
+                              ? "Smíchov"
+                              : local < 3140
+                                ? "Lower viaduct"
+                                : local < 3450
+                                  ? "Hlubočepy"
+                                  : local < 3710
+                                    ? "Upper viaduct"
+                                    : local < 4750
+                                      ? "Praha-Žvahov"
+                                      : local < 6200
+                                        ? "Dívčí hrady"
+                                        : "Praha-Jinonice";
   $("stats").textContent = preview
-    ? (end / 1000).toFixed(2) + " km  ·  4 stations"
+    ? (end / 1000).toFixed(2) + " km  ·  5 stations"
     : (distance / 1000).toFixed(2) +
       " km  ·  " +
       Math.round(at(local).y) +

@@ -246,8 +246,8 @@ export function roadBridges(beam, mesh, lamps = []) {
         }
         if (!metro)
           beam(
-            at(i, -10, top - 0.58),
-            at(i, 10, top - 0.58),
+            at(i, -Math.min(width - 0.5, 10), top - 0.58),
+            at(i, Math.min(width - 0.5, 10), top - 0.58),
             2.1,
             1.2,
             concrete,
@@ -270,6 +270,38 @@ export function roadBridges(beam, mesh, lamps = []) {
         beam(at(i, x, 7.5), at(i, x * 0.65, 7.5), 0.25, 0.2, concrete);
       }
   }
+  // Pod Plynojemem across the Libeň approaches (IPR 1000514).
+  deck(
+    [
+      [630.2, 4295.92, 217.75],
+      [633.46, 4274.17, 219],
+      [646.28, 4248.26, 220.6],
+      [658.74, 4225.38, 222.5],
+      [672.47, 4196.51, 224.3],
+      [685.73, 4162.39, 225.8],
+      [694.27, 4136.85, 226.7],
+      [704.75, 4101.91, 227.45],
+      [713.59, 4067.99, 228.25],
+      [720.82, 4029.71, 229.1],
+      [723.5, 4010.69, 230.2],
+    ],
+    5.25,
+    2,
+    {
+      depth: 1.32,
+      piers: [
+        [0, 0],
+        [2, 0],
+        [3, 0],
+        [4, 0],
+        [5, 0],
+        [6, 0],
+        [9, 0],
+      ],
+      bottom: -29,
+    },
+  );
+
   // Radlická and the adjacent footbridge (IPR 1000313 and 1000683).
   deck(
     [

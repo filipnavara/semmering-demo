@@ -34,7 +34,7 @@ route = np.stack(
 )
 route[:20] = route[20] + np.arange(-20, 0)[:, None] * (route[21] - route[20])
 tree = cKDTree(route)
-I, J, W, H = 35, 37, 31, 31
+I, J, W, H = 35, 37, 47, 43
 base = np.array([I, J]) * 250 - index["origin"]
 print(base, route.min(0), route.max(0))
 grid = np.zeros((H * 62 + 1, W * 62 + 1))
@@ -193,7 +193,14 @@ prez = PchipInterpolator(
 ss = np.r_[distances - prefix, ss]
 route = np.vstack([pre, route])
 z = np.r_[prez, z]
-tracks = yard.network(survey, route, z)
+s3 = next(
+    line for line in json.load(open(d / "trains.json"))["lines"] if line["ref"] == "S3"
+)
+tracks, north = yard.network(survey, route, z, s3["path"][-1])
+print("Vysočany to main station", 2 * len(north), flush=True)
+corridor = cKDTree(np.vstack([route, north[:, :2]]))
+north_tree = cKDTree(north[:, :2])
+
 tree = cKDTree(route)
 pts = np.c_[route[:, 0], z, -route[:, 1]]
 np.random.seed(42)
@@ -234,7 +241,7 @@ rails = [np.c_[t[:, 0], t[:, 2], -t[:, 1]].round(3).tolist() for t in tracks]
 chunks = []
 blob = bytearray()
 for k, b in tiles:
-    dist = tree.query(b + 125)[0]
+    dist = corridor.query(b + 125)[0]
     t = json.load(open(str(k) + ".json"))
     for name, co in colors.items():
         for poly in t["areas"].get(name, []) or t["roads"].get(name, []):
@@ -243,7 +250,7 @@ for k, b in tiles:
         continue
     if t["trees"]:
         p = np.array([v[:5] for v in t["trees"]])
-        r = tree.query(p[:, :2])[0]
+        r = corridor.query(p[:, :2])[0]
         p = p[
             (r > 5 + p[:, 4] * 0.65)
             & (p[:, 3] > 2)
@@ -264,6 +271,16 @@ for k, b in tiles:
         mask = (
             np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 1
         )
+    # The city mesh still contains the former Vysočany building across the new islands.
+    if np.linalg.norm(b + 125 - north[0, :2]) < 300:
+        delta = b + xyz.mean(axis=1)[:, [0, 2]] / 100 - north[0, :2]
+        mask &= ~(
+            (abs(delta @ [-0.99928, -0.038]) < 107)
+            & (abs(delta @ [-0.038, 0.99928]) < 28)
+        )
+    if dist < 220 and b[1] > 2500:
+        sep, idx = north_tree.query(b + xyz.mean(axis=1)[:, [0, 2]] / 100)
+        mask &= (sep > 6) | ((idx > 1900) & (idx < 2560))
     if dist < 200:
         sep, idx = tree.query(b + xyz.mean(axis=1)[:, [0, 2]] / 100)
         mask &= (sep > 5) | ((idx >= 248) & (idx < 805))
@@ -398,7 +415,34 @@ offset = across[ix, iy] - edge
 limit = np.where((offset < 2) & (dist > 0), z[240] - 0.14, level - 0.24)
 limit += np.maximum(0, offset - 12) * 0.55
 grid[iy, ix] = np.minimum(grid[iy, ix], limit)
+# Preserve the Vítkov ridge as an independent surface over both bores.
+indices = np.arange(1896, 2571, 2)
+delta = north[indices + 1, :2] - north[indices - 1, :2]
+normal = delta[:, ::-1] * [1, -1] / np.linalg.norm(delta, axis=1)[:, None]
+xy = (
+    north[indices, None, :2]
+    + normal[:, None, :] * np.linspace(-36, 70, 54)[None, :, None]
+)
+surface = ground(xy.reshape(-1, 2)).reshape(xy.shape[:2])
+edge = np.minimum(indices - indices[0], indices[-1] - indices)[:, None]
+roof = (
+    north[indices, 2, None]
+    + 10
+    + np.clip(edge / 8, 0, 1) * np.maximum(0, surface - north[indices, 2, None] - 10)
+)
+surface += (roof - surface) * np.clip(
+    (39 - abs(np.linspace(-36, 70, 54) - 6)) / 22, 0, 1
+)
+vitkov = np.stack([xy[:, :, 0], surface, -xy[:, :, 1]], axis=2).round(3)
 yard.grade(grid, base, tracks, route, z)
+yard.grade(grid, base, [], north[:, :2], north[:, 2])
+# Leave space beyond the lining so the hillside cannot enter the bore
+# between adjacent rails on a diagonal terrain triangle.
+for lateral in (-8, 4, 10, 20):
+    yard.grade(
+        grid, base, [], north[indices, :2] + lateral * normal, north[indices, 2] - 0.16
+    )
+
 for a, b in [(430, 1690), (3380, 4040)]:
     q = route[a // 2 : b // 2]
     tangent = np.gradient(q, axis=0)
@@ -470,6 +514,8 @@ for name, data in [
         json.dumps(
             dict(
                 prefix=prefix,
+                north=(north[:, [0, 2, 1]] * [1, 1, -1]).round(3).tolist(),
+                vitkov=vitkov.tolist(),
                 base=base.tolist(),
                 w=grid.shape[1],
                 h=len(grid),
@@ -487,12 +533,12 @@ for name, data in [
 ]:
     gzip.open("public/" + name + ".bin", "wb", compresslevel=5).write(data)
 shade = shade.filter(ImageFilter.GaussianBlur(radius=1.6))
-shade.save("public/occlusion.webp", quality=82)
-img.save("public/map.webp", quality=90)
-p = np.random.rand(685000, 2) * [W * 250, H * 250]
+shade.resize((8192, 7495)).save("public/occlusion.webp", quality=82)
+img.resize((8192, 7495)).save("public/map.webp", quality=90)
+p = np.random.rand(round(685000 * W * H / (31 * 31)), 2) * [W * 250, H * 250]
 a = np.array(img)[p[:, 1].astype(int), p[:, 0].astype(int)].astype(float)
 p = p[(a[:, 1] - a[:, 0] > 16) & (a[:, 1] < 164) & (a[:, 2] < a[:, 1])] + base
-r = tree.query(p)[0]
+r = corridor.query(p)[0]
 p = p[(r > 8) & (r < 850) & (np.random.rand(len(r)) < 330 / (1 + r))]
 # Extra canopy clusters on green slopes above the Vltava.
 hill = rng.uniform([-3570, 425], [-3020, 740], (1650, 2))

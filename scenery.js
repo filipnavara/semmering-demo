@@ -216,10 +216,10 @@ function scatter() {
   return tex;
 }
 
-export function shadeTerrain(land, trees, base, plaster, occlusion) {
+export function shadeTerrain(land, trees, base, plaster, occlusion, extent) {
   const c = document.createElement("canvas");
-  c.width = 3875;
-  c.height = 3875;
+  c.width = extent.x / 2;
+  c.height = extent.y / 2;
   const ctx = c.getContext("2d");
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, c.width, c.height);
@@ -254,15 +254,16 @@ export function shadeTerrain(land, trees, base, plaster, occlusion) {
   ao.flipY = false;
   land.onBeforeCompile = (shader) => {
     shader.uniforms.scatter = { value: scatter() };
+    shader.uniforms.extent = { value: extent };
     shader.uniforms.cityShadow = { value: occlusion };
     shader.uniforms.understory = { value: ao };
     shader.uniforms.grit = { value: plaster };
     shader.fragmentShader =
-      "uniform sampler2D understory,grit,cityShadow,scatter;\n" +
+      "uniform vec2 extent;uniform sampler2D understory,grit,cityShadow,scatter;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `#include <map_fragment>
-    vec2 p=vMapUv*vec2(7750.,7750.);
+    vec2 p=vMapUv*extent;
     float shade=texture2D(understory,vMapUv).r;
     float city=texture2D(cityShadow,vMapUv).r;
     shade*=1.-city*mix(.56,1.42,smoothstep(55.,136.,length(vViewPosition)));

@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // Pose the local Streets of Prague passenger rig once, then batch one
 // vertex-coloured mesh per platform instead of animating dozens of rigs.
-export function passengers(model, mesh, pos, prefix, random, groups) {
+export function passengers(model, mesh, pos, prefix, random, groups, smichov) {
   // Check the actual oriented boxes for benches, posts and roof supports.
   const obstacles = [];
   const box = new T.Box3(
@@ -50,6 +50,8 @@ export function passengers(model, mesh, pos, prefix, random, groups) {
   const pick = (a) => a[Math.floor(random() * a.length)];
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
   for (const [s, x, height, length, count] of [
+    [-smichov, 7, 0.91, 195, 23],
+    [-smichov, -11.8, 0.91, 185, 16],
     [-prefix, 7.15, 0.91, 214, 31],
     [-prefix, -13, 0.91, 205, 20],
     [-prefix, 25.9, 0.91, 176, 15],

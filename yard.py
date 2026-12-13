@@ -22,7 +22,7 @@ def axes(root, tf):
             for raw in re.findall(b"<gml:posList>([^<]+)<", body):
                 x, y, h = np.fromstring(raw, sep=" ").reshape(-1, 3).T
                 a, b = tf.transform(*sj.transform(x, y))
-                if np.any((a > -7500) & (a < -1350) & (b > -3000) & (b < 3350)):
+                if np.any((a > -7500) & (a < 3350) & (b > -3000) & (b < 6750)):
                     points = np.c_[a, b, h]
                     lines[points.round(2).tobytes()] = points
     if not lines:
@@ -53,6 +53,10 @@ def prepare(lines):
         )
         line[valley, 2] = np.interp(-line[valley, 0], [5431, 5481], [218.88, 219.05])
 
+    # Two bad height readings on the Libeň siding would split this
+    # 40 m section in half. Its endpoints agree to within 16 cm.
+    siding = lines[nearest(lines, [1428.441, 4737.995])]
+    siding[:, 2] = np.linspace(siding[0, 2], siding[-1, 2], len(siding))
     # The survey has no through connection from the passenger platform to
     # the outbound Semmering. Keep the demo's inferred link, but split the
     # platform track at its toe and rejoin the existing outbound switch.
@@ -150,7 +154,20 @@ def itinerary(lines):
     steps = [(nearest(lines, via[0]), -1)]
     for pos in via[1:]:
         steps.extend(path(steps[-1], (nearest(lines, pos), 1)))
-    return steps
+    start = nearest(lines, [1983.785, 5845.187])
+    north = [(start, -1)] + path((start, -1), steps[0])
+    # Vysočany has a second set of disconnected survey fragments drawn
+    # directly above the connected running lines. Keep the through network.
+    component = set()
+    todo = [start]
+    while todo:
+        i = todo.pop()
+        if i in component:
+            continue
+        component.add(i)
+        for p in lines[i][[0, -1]]:
+            todo.extend(j for j, _ in outgoing[node(p)])
+    return steps, north, component
 
 
 def follow(lines, steps, reference):
@@ -245,16 +262,34 @@ def level(tracks, tree, z):
         line[:, 2] = heights
 
 
-def network(lines, route, z):
+def network(lines, route, z, station):
     prepare(lines)
-    steps = itinerary(lines)
+    steps, north, component = itinerary(lines)
     smooth_axes(lines)
     route[:] = follow(lines, steps, route)
+    path = np.vstack([lines[i][::sign][:-1] for i, sign in north])
+    chain = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path[:, :2], axis=0), axis=1))]
+    from shapely.geometry import LineString, Point
+    from scipy.ndimage import gaussian_filter1d
+
+    axis = LineString(path[:, :2])
+    start = axis.project(Point(station))
+    finish = axis.project(Point(route[0]))
+    distance = round((finish - start) / 2) * 2
+    assert 6050 < distance < 6200
+    u = np.linspace(start, finish, distance // 2, endpoint=False)
+    extension = np.column_stack([np.interp(u, chain, c) for c in path.T])
+    extension[:, 2] = gaussian_filter1d(extension[:, 2], 5)
+    extension[-60:, 2] = np.linspace(extension[-60, 2], z[0], 60)
+    route = np.vstack([extension[:, :2], route])
+    z = np.r_[extension[:, 2], z]
     tree = cKDTree(route)
     tracks = []
-    through = {i for i, _ in steps}
+    through = {i for i, _ in steps + north}
 
     for i, line in enumerate(lines):
+        if i not in component and line[0, 1] > 5300 and line[0, 0] > 1300:
+            continue
         p = samples(line, 2)
         r, k = tree.query(p[:, :2])
         # Only crop at the outside of the scene. The survey already includes
@@ -270,7 +305,7 @@ def network(lines, route, z):
             tracks.append(t)
     level(tracks, tree, z)
     print("DI tracks:", len(tracks), "through sections:", len(steps))
-    return tracks
+    return tracks, extension
 
 
 def grade(grid, base, tracks, route, z):

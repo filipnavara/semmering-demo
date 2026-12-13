@@ -93,6 +93,7 @@ function check(name, center, radius, tracks) {
   );
   assert(lanes.size === 5 && min > 5.5);
 }
+check("Pod Plynojemem", new V(705, 217, -4102), 220, railLines);
 check("Upper viaduct", new V(-5369, 219, 2045), 13, railLines);
 check("Radlická", at(7854), 19, [route]);
 check("Footbridge", at(7885), 10, [route]);

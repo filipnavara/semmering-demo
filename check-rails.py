@@ -5,6 +5,7 @@ import numpy as np
 from yard import samples
 
 world = json.load(gzip.open("public/world.bin"))
+world["route"] = world["north"] + world["route"]
 terrain = (
     np.frombuffer(gzip.open("public/land.bin").read(), "<u2")
     .astype(float)
@@ -88,7 +89,17 @@ if len(sys.argv) > 1:
 
 # The separate street mesh must sit above the crown of the running bore.
 cover = np.asarray(world["cover"])
-assert np.min(cover[:, :, 1] - route[240:817:2, 2, None]) > 8.5
+assert (
+    np.min(
+        cover[:, :, 1]
+        - route[len(world["north"]) + 240 : len(world["north"]) + 817 : 2, 2, None]
+    )
+    > 8.5
+)
+
+# The central strip of the Vítkov roof spans both tunnel crowns.
+vitkov = np.asarray(world["vitkov"])
+assert np.min(vitkov[:, 13:30, 1] - route[1896:2571:2, 2, None]) > 8.5
 
 # Buffer beams are centred 1.6 m back from each siding end, spanning
 # one metre either side. Keep them outside the train's swept width.

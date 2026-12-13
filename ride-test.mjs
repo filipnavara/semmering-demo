@@ -15,6 +15,8 @@ try {
   });
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(new URL("./Semmering.html", import.meta.url).href);
+  await page.waitForSelector("footer", { timeout: 60000 });
+  assert.equal(await page.getAttribute("#seek", "max"), "18694");
   await page.click("#night");
   assert.equal(await page.getAttribute("#night", "aria-pressed"), "true");
   await page.click("#speed");
@@ -34,7 +36,8 @@ try {
     assert.equal(await page.textContent("#camera"), name);
   }
   for (const target of [
-    490, 1120, 1800, 3750, 4654, 7454, 8154, 9224, 11354, 12570,
+    500, 1280, 2783, 4200, 5480, 6124, 6614, 7244, 7924, 9874, 10778, 13578,
+    14278, 15348, 17478, 18694,
   ]) {
     if (process.argv.includes("--quick")) {
       await page.locator("#seek").evaluate((el, t) => {
@@ -47,9 +50,9 @@ try {
       target,
       { timeout: 100000 },
     );
-    if (target === 4654) await page.keyboard.press("n");
+    if (target === 6124) await page.keyboard.press("n");
     console.log(await page.textContent("#caption"));
-    if ([4654, 9224].includes(target)) {
+    if ([6124, 10778, 15348].includes(target)) {
       await page.waitForTimeout(500);
       assert.equal(await page.inputValue("#seek"), String(target));
     }
