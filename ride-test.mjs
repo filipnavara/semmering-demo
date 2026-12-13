@@ -42,7 +42,7 @@ try {
     );
   }
   async function tunnelView() {
-    await seek(6700);
+    await seek(7250);
     return page.screenshot({
       clip: { x: 240, y: 160, width: 360, height: 160 },
     });
@@ -66,10 +66,14 @@ try {
   assert.equal(await page.textContent("#camera"), "Cab");
   await page.keyboard.press("c");
   await page.keyboard.press("c");
-  for (const d of [4880, 4950, 5180, 5184, 5230, 5710, 13698, 14352]) {
+  for (const d of [
+    4880, 4950, 5180, 5184, 5230, 5710, 6550, 6690, 6860, 13698, 14352,
+  ]) {
     await seek(d);
     assert.equal(await page.textContent("#camera"), "Scenic");
   }
+  await seek(6650);
+  assert.equal(await page.textContent("#place"), "Národní muzeum");
   await seek(7850);
   assert.equal(await page.textContent("#camera"), "Scenic");
   await page.keyboard.press("c");

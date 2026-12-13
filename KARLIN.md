@@ -17,3 +17,13 @@ on the real wall is a street artist's work and isn't reproduced.
 ## National Memorial on Vítkov
 
 Jan Zázvorka’s hall and terrace follow IPR Praha’s CityGML records `_82507` and `_82623` on sheet `BD3_Prah_6-1`. The placement uses the mapped plinth of Bohumil Kafka’s Jan Žižka. The horse, rider, architectural details and surface materials were modelled for the game. [IPR Praha city model](https://geoportalpraha.cz/data-a-sluzby/clanky-a-projekty/3D-model) · [Survey licence, CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [OpenStreetMap plinth outline](https://www.openstreetmap.org/way/241763487) · [Prague City Tourism, sculpture dimensions](https://prague.eu/cs/objevujte/narodni-pamatnik-na-vitkove/) · [Military History Institute’s illustrated plan](https://www.vhu.cz/wp-content/uploads/2026/03/Samoosbluzny-list-Narodni-pamatnik-na-Vitkove-2.pdf) · [National Heritage Institute, north and south elevations, p. 45](https://www.hrad-zebrak.cz/publikace/mikroklima-v-historickych-interierech.pdf#page=46)
+
+## National Museum
+
+The historic building, terrace and fountain at the head of Václavské náměstí are
+modelled in `national-museum/`. The footprint and roof sections follow IPR Praha’s
+3D city model. Views of its [2023 photomesh, CC BY](https://geoportalpraha.cz/data-a-sluzby/clanky-a-projekty/3D-model/3D-mesh)
+guided the elevations, glazing and colours. The basin follows OpenStreetMap.
+The [City of Prague’s museum panorama](https://virtualni.praha.eu/nocni/narodni-muzeum)
+and [photographs of the sculptural groups](https://www.payne.cz/3xS43787/NM.htm)
+informed the simplified figures. The surface atlas is drawn in code.

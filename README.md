@@ -21,6 +21,7 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 - From 4.47 km, the live capsule fades as the camera rises past the National Memorial on Vítkov. At 4.88 km it faces Jan Žižka on horseback, then arcs around the terrace toward Karlín.
 - At 5.23 km, Scenic view looks from Karlínské náměstí past the twin spires of Saints Cyril and Methodius. The camera returns to the train on the approach to hlavní nádraží.
 - At 6.42–6.47 km, Scenic view frames the State Opera and the departing train. The model uses the IPR building dimensions with simplified sculpture and architectural details based on [the front elevation](https://www.brouzdak.cz/pamatky/historicke-objekty/statni-opera-praha) and [a side view](https://www.sedesatka.cz/obrazek/5f2be2043d3ca/statni-opera-praha---zdroj-ctk%2C-kamaryt-michal_590x394.jpeg).
+- At 6.56–6.81 km, Scenic view sweeps across Wenceslas Square past the National Museum (Národní muzeum). Look for the fountain and the gilded dome at 6.65 km. The live train capsule returns as the camera rejoins the Vinohrady tunnel.
 - At 12.03 km, turn the Aerial camera toward Dobříšská to see the [Zlíchov road tunnel](https://commons.wikimedia.org/wiki/Category:Zl%C3%ADchovsk%C3%BD_tunel). The model includes both ends, short recessed linings and the slip road above the south end. The underground roadway is omitted.
 
 - At 13.70 and 14.35 km, Scenic pulls out for broadside views of the lower and upper Hlubočepy viaducts.
@@ -41,7 +42,7 @@ The binary data in public/ is ready to use. To repeat the optional conversion, r
 
 ## Credits
 
-- [National Memorial on Vítkov, Saints Cyril and Methodius in Karlín and the Žižkov pedestrian tunnel portal](KARLIN.md) from Streets of Prague. The church includes photographic reliefs by ŠJů, CC BY 4.0.
+- [National Museum, National Memorial on Vítkov, Saints Cyril and Methodius in Karlín and the Žižkov pedestrian tunnel portal](KARLIN.md) from Streets of Prague. The church includes photographic reliefs by ŠJů, CC BY 4.0.
 
 - [Vyšehrad basilica](VYSEHRAD.md) from Streets of Prague, with photographs by Ludek. The model and atlas are CC BY-SA 4.0.
 

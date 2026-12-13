@@ -1,5 +1,6 @@
+import { placeMuseum, clearMuseum } from "./museum.js";
 import { placeMemorial, clearMemorial } from "./memorial.js";
-import { flightPlanner, spans, ridgeTour } from "./scenic.js";
+import { flightPlanner, spans, ridgeTour, museumTour } from "./scenic.js";
 import { hillside } from "./hillside.js";
 import { northApproach } from "./north.js";
 import { night, nightLighting } from "./night.js";
@@ -124,6 +125,7 @@ const [
   basilica,
   church,
   memorial,
+  museum,
   pedestrianPortal,
   figures,
   occlusion,
@@ -142,6 +144,7 @@ const [
   new GLTFLoader().loadAsync(asset("vysehrad.glb")),
   new GLTFLoader().loadAsync(asset("karlin-church.glb")),
   new GLTFLoader().loadAsync(asset("vitkov.glb")),
+  new GLTFLoader().loadAsync(asset("national-museum.glb")),
   new GLTFLoader().loadAsync(asset("zizkov-portal.glb")),
   new GLTFLoader().loadAsync(asset("figures.glb")),
   new T.TextureLoader().loadAsync(asset("occlusion.webp")),
@@ -208,6 +211,7 @@ for (const model of [church.scene, pedestrianPortal.scene]) {
   scene.add(model);
 }
 placeMemorial(memorial.scene, scene);
+placeMuseum(museum.scene, scene);
 map.flipY = false;
 map.colorSpace = T.SRGBColorSpace;
 map.anisotropy = 8;
@@ -288,6 +292,7 @@ for (const [x, y, n] of chunks) {
   planner.buildings(xyz);
   omitOperaShell(g);
   clearMemorial(g);
+  clearMuseum(g);
   mesh(g, buildings);
 }
 stateOpera(scene);
@@ -943,7 +948,10 @@ function frame(s) {
     eye = pos(s - 28, -118, 151);
     target = pos(s - 7, 0, 30);
   }
-  const touring = scenic ? ridgeTour(northDistance, eye, target) : 0;
+  const museumView = scenic ? museumTour(d, eye, target, cam.aspect) : 0;
+  const touring = scenic
+    ? Math.max(museumView, ridgeTour(northDistance, eye, target))
+    : 0;
   const cab = !preview && (mode === 1 || inside);
   const delta = cab ? target.clone().sub(eye) : eye.clone().sub(target);
   const sph = new T.Spherical().setFromVector3(delta);
@@ -958,10 +966,10 @@ function frame(s) {
   cam.position.copy(eye);
   cam.lookAt(target);
   sky.position.copy(eye);
-  sun.target.position.copy(at(s)).lerp(target, operaView);
+  sun.target.position.copy(at(s)).lerp(target, Math.max(operaView, museumView));
   sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
   water(d, performance.now() / 1000);
-  // The cutaway fades as the camera leaves the train for the memorial.
+  // The cutaway fades as the camera leaves the train for a landmark.
   const capsule = flyover ? 1 - touring : 0;
   const subject = cab
     ? target
@@ -1081,6 +1089,8 @@ function tick(now) {
                                       : local < 6200
                                         ? "Dívčí hrady"
                                         : "Praha-Jinonice";
+  if (!preview && mode === 3 && fromCentral >= 435 && fromCentral <= 690)
+    $("place").textContent = "Národní muzeum";
   $("stats").textContent = preview
     ? (end / 1000).toFixed(2) + " km  ·  5 stations"
     : (distance / 1000).toFixed(2) +

@@ -107,7 +107,7 @@ export function spans(s, pos, aspect, eye, target) {
 
 // One continuous flight past the western terrace, across the ridge and
 // around the church. Keyframes are in metres from Praha-Vysočany.
-const tour = [
+const ridge = [
   [4470, -855, 300, -3160, -755, 235, -3300],
   [4620, -1010, 317, -3130, -970, 245, -3220],
   [4780, -1208, 315, -3115, -1120, 271, -3208],
@@ -121,7 +121,18 @@ const tour = [
   [5710, -1930, 304, -3095, -1870, 210, -2950],
   [5860, -2040, 248, -2860, -1998, 212, -2860],
 ];
-function sample(d, offset) {
+// Metres from hlavní nádraží. Cross the square in front of the museum
+// and arc back over Wilsonova to rejoin the tunnel flyover.
+const museum = [
+  [315, -2445, 292, -2415, -2325, 219, -2325],
+  [405, -2535, 338, -2380, -2430, 232, -2220],
+  [495, -2620, 300, -2270, -2490, 228, -2150],
+  [565, -2550, 282, -2300, -2490, 227, -2150],
+  [660, -2390, 330, -2320, -2480, 226, -2147],
+  [765, -2220, 360, -2100, -2360, 235, -1980],
+  [880, -2210, 361, -1830, -2320, 240, -1800],
+];
+function sample(tour, d, offset) {
   const start = tour.findIndex((k) => k[0] >= d);
   const i = Math.max(0, start - 1);
   const a = tour[i],
@@ -148,12 +159,25 @@ function sample(d, offset) {
   }
   return v;
 }
-export function ridgeTour(d, eye, target) {
-  if (d <= 4470 || d >= 5860) return 0;
+function flight(tour, d, eye, target) {
+  if (d <= tour[0][0] || d >= tour.at(-1)[0]) return 0;
   const mix =
-    T.MathUtils.smoothstep(d, 4470, 4620) *
-    (1 - T.MathUtils.smoothstep(d, 5710, 5860));
-  eye.lerp(sample(d, 1), mix);
-  target.lerp(sample(d, 4), mix);
+    T.MathUtils.smoothstep(d, tour[0][0], tour[1][0]) *
+    (1 - T.MathUtils.smoothstep(d, tour.at(-2)[0], tour.at(-1)[0]));
+  eye.lerp(sample(tour, d, 1), mix);
+  target.lerp(sample(tour, d, 4), mix);
   return mix;
+}
+export function ridgeTour(d, eye, target) {
+  return flight(ridge, d, eye, target);
+}
+export function museumTour(d, eye, target, aspect) {
+  const weight = flight(museum, d, eye, target);
+  if (weight && aspect < 0.8) {
+    const widen =
+      T.MathUtils.smoothstep(d, 405, 490) *
+      (1 - T.MathUtils.smoothstep(d, 660, 765));
+    eye.lerp(target, -widen * (0.8 / aspect - 1));
+  }
+  return weight;
 }
