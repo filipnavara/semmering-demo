@@ -1,3 +1,4 @@
+import access from "./wilsonova-access.json" with { type: "json" };
 import * as T from "three";
 
 // Offsets from the running line at 12 m intervals, following the two
@@ -164,58 +165,66 @@ export function northPortals(P, beam, mesh, street) {
 }
 
 // Use a fixed frame so the road follows its own curve, independent of the switches.
-function approachStreet(P, street, map, mesh, beam) {
+export function approachStreet(P, street, map, mesh, beam) {
   const origin = P(480),
-    right = P(480, 1).sub(origin);
-  const downhill = new T.Vector3(-right.z, 0, right.x).normalize();
+    right = P(480, 1).sub(origin),
+    downhill = new T.Vector3(-right.z, 0, right.x).normalize();
   const stone = [],
     uv = [],
-    slate = 0x465458;
-  const asphalt = [],
+    asphalt = [],
     paving = [];
-  function section(d) {
-    const i = Math.max(
-      1,
-      street.findIndex((row) => row[0] >= d),
-    );
-    const [s, x, y] = street[i - 1],
-      [t, X, Y] = street[i];
-    const u = (d - s) / (t - s);
-    const p = origin
-      .clone()
-      .addScaledVector(right, x + (X - x) * u)
-      .addScaledVector(downhill, d);
-    p.y = y + (Y - y) * u;
-    return (offset, h = 0) => {
-      const a = p.clone().addScaledVector(right, offset);
-      a.y += h;
-      return a;
-    };
-  }
+  const slate = 0x465458;
   function quad(arr, a, b, c, d) {
     arr.push(a, b, c, a, c, d);
   }
-  for (let d = street[0][0]; d < street.at(-1)[0]; d += 2) {
-    const a = section(d),
-      b = section(d + 2);
-    const line = (x, h, w, H, c) => beam(a(x, h), b(x, h), w, H, c);
-    quad(asphalt, a(0), b(0), b(9.4), a(9.4));
-    for (const [x, X] of [
-      [-3, 0],
-      [9.4, 12.4],
-    ]) {
-      quad(paving, a(x, 0.14), b(x, 0.14), b(X, 0.14), a(X, 0.14));
-    }
-    for (const x of [0, 9.4]) line(x, 0.065, 0.22, 0.19, 0xcac5bb);
-    for (const x of [0.36, 9.04]) line(x, 0.014, 0.1, 0.015, 0xece7d7);
-    if (d % 6 === 0) line(4.7, 0.015, 0.135, 0.015, 0xece7d7);
-    for (const x of [-3, 12.4]) {
+  // Each cross section owns the asphalt edges and both pavement widths.
+  function row(p, axis, width, left, outer) {
+    const at = (x, h = 0) => {
+      const q = p.clone().addScaledVector(axis, x);
+      q.y += h;
+      return q;
+    };
+    return { at, width, left, outer };
+  }
+  function section(d, x, y, width, left = 3, outer = 3) {
+    const p = origin
+      .clone()
+      .addScaledVector(right, x)
+      .addScaledVector(downhill, d);
+    return row(p.setY(y), right, width, left, outer);
+  }
+  // Match the exact transverse plane of the next deck, including its skew.
+  function joint([[x, n, y], [X, N]], width, walk) {
+    const axis = new T.Vector3(n - N, 0, x - X).normalize();
+    return row(
+      new T.Vector3(x, y, -n).addScaledVector(axis, -width / 2),
+      axis,
+      width,
+      walk,
+      walk,
+    );
+  }
+  function span(a, b, d, dividers, rail = false) {
+    const line = (x, X, h, w, H, c) => beam(a.at(x, h), b.at(X, h), w, H, c);
+    quad(asphalt, a.at(0), b.at(0), b.at(b.width), a.at(a.width));
+    for (const f of [-1, 1]) {
+      const x = f < 0 ? 0 : a.width,
+        X = f < 0 ? 0 : b.width;
+      const edge = x + (f < 0 ? -a.left : a.outer),
+        end = X + (f < 0 ? -b.left : b.outer);
+      quad(
+        paving,
+        a.at(x, 0.14),
+        b.at(X, 0.14),
+        b.at(end, 0.14),
+        a.at(edge, 0.14),
+      );
+      line(x, X, 0.065, 0.16, 0.17, 0xcac5bb);
+      line(x - f * 0.23, X - f * 0.23, 0.034, 0.12, 0.015, 0xece7d7);
       const low = origin.y - 1;
-      const A = a(x, 0.14),
-        B = b(x, 0.14);
-      const C = B.clone().setY(low),
-        D = A.clone().setY(low);
-      quad(stone, A, B, C, D);
+      const A = a.at(edge, 0.14),
+        B = b.at(end, 0.14);
+      quad(stone, A, B, B.clone().setY(low), A.clone().setY(low));
       for (const [s, h] of [
         [d, A.y],
         [d + 2, B.y],
@@ -225,40 +234,113 @@ function approachStreet(P, street, map, mesh, beam) {
         [d, low],
       ])
         uv.push(s / 8, h / 4);
+      if (!rail || (f > 0 && d >= 112)) continue;
+      for (const h of [0.76, 1.36]) line(edge, end, h, 0.075, 0.075, slate);
+      beam(a.at(edge, 0.14), a.at(edge, 1.4), 0.09, 0.09, slate);
+      if (f > 0) continue;
+      line(edge, end, 0.14, 0.64, 0.34, 0xb7afa0);
+      if (d % 12 === 0 && d < 200) {
+        beam(A.clone().setY(origin.y - 0.65), A, 0.6, 0.64, 0x897e70);
+        beam(a.at(edge, -0.28), A, 0.86, 0.8, 0xa19887);
+      }
+      if (d % 32 === 12) {
+        beam(a.at(-1.3, 0.14), a.at(-1.3, 7.2), 0.12, 0.12, slate);
+        beam(a.at(-1.3, 6.8), a.at(0.5, 7.58), 0.095, 0.095, slate);
+        beam(a.at(0.5, 7.58), a.at(1.65, 7.58), 0.32, 0.16, 0x424749);
+        beam(a.at(0.6, 7.48), a.at(1.57, 7.48), 0.29, 0.08, 0xf5ecd1);
+      }
     }
-    if (d === street[0][0] || d + 2 === street.at(-1)[0]) {
-      const end = d < 0 ? a : b;
-      quad(
-        paving,
-        end(-3, 0.14),
-        end(12.4, 0.14),
-        end(12.4, -1.5),
-        end(-3, -1.5),
-      );
-    }
-    if (d < 0) continue;
-    if (d < 112) {
-      for (const h of [0.72, 1.22]) line(12.24, h, 0.066, 0.066, slate);
-      beam(a(12.24, 0.14), a(12.24, 1.26), 0.077, 0.077, slate);
-    }
-    line(-3, 0.14, 0.64, 0.34, 0xb7afa0);
-    for (const y of [0.76, 1.36]) line(-3, y, 0.075, 0.075, slate);
-    beam(a(-3, 0.25), a(-3, 1.4), 0.09, 0.09, slate);
-    if (d % 12 === 0 && d < 200) {
-      const foot = a(-3.1).setY(origin.y - 0.65);
-      beam(foot, a(-3.1, 0.03), 0.6, 0.64, 0x897e70);
-      beam(a(-3.1, -0.28), a(-3.1, 0.16), 0.86, 0.8, 0xa19887);
-    }
-    if (d % 32 === 12) {
-      beam(a(-1.3, 0.14), a(-1.3, 7.2), 0.12, 0.12, slate);
-      beam(a(-1.3, 6.8), a(0.5, 7.58), 0.095, 0.095, slate);
-      beam(a(0.5, 7.58), a(1.65, 7.58), 0.32, 0.16, 0x424749);
-      beam(a(0.6, 7.48), a(1.57, 7.48), 0.29, 0.08, 0xf5ecd1);
+    if (d % 6 === 0 && d > 0)
+      for (const x of dividers) line(x, x, 0.035, 0.15, 0.015, 0xece7d7);
+  }
+  // Start at the far side of the Vinohradská junction. The uphill
+  // three-lane markings stop inside the junction, before the two-lane road.
+  const interpolate = (d, profile) => {
+    const i = profile.findIndex(([s]) => s >= d);
+    if (!i) return profile[0].slice(1);
+    const a = profile[i - 1],
+      b = profile[i];
+    return a
+      .slice(1)
+      .map((v, j) => T.MathUtils.lerp(v, b[j + 1], (d - a[0]) / (b[0] - a[0])));
+  };
+  function ramp(d) {
+    const [x, y] = interpolate(d, street);
+    const [width, walk] = interpolate(d, [
+      [-4, 10, 3],
+      [8, 7.6, 3],
+      [94, 7.6, 3],
+      [124, 10.05, 3],
+      [140, 10.05, 3],
+      [166, 13.25, 1.4],
+      [212, 13.25, 1.4],
+    ]);
+    return section(
+      d,
+      d < 0 ? 12 : x,
+      d < 0 ? 219.72 - d * 0.023 : y + Math.min(0.13, d * 0.01),
+      width,
+      3,
+      walk,
+    );
+  }
+  for (let d = -4; d < 212; d += 2) {
+    const lanes = [d < 108 ? 3.8 : 3.2];
+    if (d >= 120) lanes.push(6.35);
+    if (d >= 162) lanes.push(9.45);
+    span(ramp(d), ramp(d + 2), d, lanes, d >= 0);
+  }
+  // Continue three lanes onto Wilsonova. Peel off the fourth towards
+  // the Opera, growing the traffic island only after the lanes separate.
+  const fork = ramp(212);
+  const main = [
+    row(fork.at(0), right, 9.45, 3, 0),
+    section(218, 45.55, 210.22, 9.45, 2.7, 0.22),
+    section(222, 47.1, 210.14, 9.45, 2.45, 0.42),
+    section(228, 49.65, 210.04, 9.45, 2.1, 1.395),
+    section(236, 52.95, 209.98, 9.45, 1.65, 1.395),
+    section(244, 55.95, 209.94, 9.45, 1.395, 1.395),
+    joint(access.east, 9.45, 1.395),
+  ];
+  function bend(d, x, y, angle, left) {
+    const axis = right
+      .clone()
+      .multiplyScalar(Math.cos(angle))
+      .addScaledVector(downhill, -Math.sin(angle));
+    const centre = section(d, x, y, 0).at(0);
+    return row(centre.addScaledVector(axis, -1.9), axis, 3.8, left, 1.3);
+  }
+  const turn = [
+    row(fork.at(9.45), right, 3.8, 0, 1.4),
+    bend(218, 57.58, 210.2, 0.36, 0.19),
+    bend(222, 59.7, 210.05, 0.59, 0.42),
+    bend(225, 61.25, 209.92, 0.8, 1.05),
+    joint(access.turn, 3.8, 1.3),
+  ];
+  for (const rows of [main, turn]) {
+    let distance = 212;
+    for (let i = 1; i < rows.length; i++) {
+      const a = rows[i - 1],
+        b = rows[i];
+      const count = Math.ceil(a.at(0).distanceTo(b.at(0)) / 2);
+      let prev = a;
+      for (let j = 1; j <= count; j++) {
+        const t = j / count;
+        const next = {
+          at: (x, h) => a.at(x, h).lerp(b.at(x, h), t),
+          width: a.width,
+          left: T.MathUtils.lerp(a.left, b.left, t),
+          outer: T.MathUtils.lerp(a.outer, b.outer, t),
+        };
+        span(prev, next, distance, rows === main ? [3.15, 6.3] : []);
+        distance += 2;
+        prev = next;
+      }
     }
   }
   for (const [vertices, options] of [
     [stone, { map }],
-    [asphalt, { color: 0x57595b }],
+    [asphalt, { color: 0x5b5e61 }],
     [paving, { color: 0xaaa79f }],
   ]) {
     const g = new T.BufferGeometry().setFromPoints(vertices);

@@ -1,3 +1,4 @@
+import { approachStreet } from "./portals.js";
 import { streetIndex } from "./landing-fit.mjs";
 import { gradeWilsonova, stationPoint } from "./wilsonova.js";
 import { roadLevel } from "./terrain.js";
@@ -175,6 +176,81 @@ const asphalt = (q) => {
           .getHex() === 0x5b5e61,
     )?.point.y;
 };
+// The retaining wall at the north portal carries Legerova independently
+// of the ordinary bridge approaches. Check its actual road triangles.
+function checkLegerova() {
+  const P = (d, x = 0) => pos(d - w.prefix, x);
+  const ramp = [];
+  approachStreet(
+    P,
+    w.street,
+    null,
+    (g, m) => {
+      if (m.color.getHex() === 0x5b5e61) ramp.push(new T.Mesh(g, m));
+    },
+    () => {},
+  );
+  const height = (q) => {
+    ray.set(q.clone().setY(230), new V(0, -1, 0));
+    return ray.intersectObjects(ramp, false)[0]?.point.y;
+  };
+  const origin = P(480),
+    right = P(480, 1).sub(origin),
+    along = new V(-right.z, 0, right.x);
+  for (const x of [12.5, 14, 17, 20, 21.5]) {
+    const p = origin
+      .clone()
+      .addScaledVector(right, x)
+      .addScaledVector(along, -4);
+    const q = p.clone().addScaledVector(along, -0.05);
+    assert(
+      Math.abs(height(p.addScaledVector(along, 0.05)) - streetAt(q.x, -q.z)) <
+        0.12,
+      "Legerova at Vinohradská " + x,
+    );
+  }
+  const access = JSON.parse(readFileSync("wilsonova-access.json"));
+  for (const [path, width] of [
+    [access.east, 9.45],
+    [access.turn, 3.8],
+  ]) {
+    const [[x, n], [X, N]] = path;
+    const dir = new V(X - x, 0, n - N).normalize();
+    const side = dir.clone().cross(up);
+    for (let f = -0.45; f <= 0.46; f += 0.05) {
+      const q = new V(x, 218, -n).addScaledVector(side, width * f);
+      assert(
+        Math.abs(
+          height(q.clone().addScaledVector(dir, -0.05)) -
+            asphalt(q.addScaledVector(dir, 0.05)),
+        ) < 0.02,
+        "Legerova deck splice " + x + " " + f,
+      );
+    }
+  }
+  assert.equal(ramp.length, 1);
+  const a = ramp[0].geometry.attributes.position;
+  for (let i = 0; i < a.count; i += 6) {
+    const point = (k) => new V().fromBufferAttribute(a, i + k);
+    for (const t of [0.1, 0.5, 0.9]) {
+      const p = point(0).lerp(point(1), t),
+        q = point(5).lerp(point(2), t);
+      assert(q.distanceTo(p) > 3.4, "Legerova pinched lane");
+      for (let j = 1; j < 10; j++) {
+        const v = p.clone().lerp(q, j / 10);
+        const y = height(v);
+        assert(
+          y && y >= pavement(v) - 0.01 && y > (streetAt(v.x, -v.z) ?? 0) - 0.01,
+          "Legerova obstruction " +
+            [v.x, v.z, y, pavement(v), streetAt(v.x, -v.z)],
+        );
+      }
+    }
+  }
+  console.log("Legerova junction, lane surfaces and both branches passed");
+}
+checkLegerova();
+
 for (const [s, d, width] of [
   [2769, -15.7, 3.8],
   [2793.4, 0, 6.7],

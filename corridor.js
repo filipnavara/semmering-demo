@@ -111,21 +111,18 @@ export function corridorBridges(deck, beam) {
   );
   // Level 1 of the Wilsonova road profile over the station service loop.
   deck(access.west, 6.12, 3, { depth: 0.61, ends: [2, 5] });
-  deck(access.east, 6.12, 3, { depth: 0.61, ends: [3, 9] });
+  deck(access.east, 6.12, 3, {
+    elevatedStart: true,
+    depth: 0.61,
+    ends: [3, 9],
+  });
   // Curved station access alongside the Opera.
-  viaduct(
-    [
-      [-2280.81, 2414.97, 209.8],
-      [-2284.69, 2419.81, 209.86],
-      [-2289.59, 2422.59, 209.9],
-      [-2293, 2423, 209.87],
-      [-2297.93, 2422.64, 209.8],
-    ],
-    3.2,
-    1,
-    [],
-    { depth: 0.56, ends: [0, 4], piers: undefined },
-  );
+  viaduct(access.turn, 3.2, 1, [], {
+    elevatedStart: true,
+    depth: 0.56,
+    ends: [0, 4],
+    piers: undefined,
+  });
 
   // Botič crossings and Kongresová.
   span([-1876.21, 677.91, 197.15], [-1883.3, 691.03, 197.07], 7.6, 2, 0.75, {

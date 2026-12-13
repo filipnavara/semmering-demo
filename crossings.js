@@ -157,6 +157,7 @@ export function roadBridges(
       merge = false,
       station = false,
       dividedStart = false,
+      elevatedStart = false,
       elevatedEnd = false,
       squareEnd = false,
       opening,
@@ -196,7 +197,7 @@ export function roadBridges(
     const layers = new Map();
     const landings = [];
     if (road && level) {
-      if (!station) landings.push(0);
+      if (!station && !elevatedStart) landings.push(0);
       if (!elevatedEnd) landings.push(axis.length - 1);
     }
     const offset = tram ? -3.2 : 0;

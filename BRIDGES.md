@@ -8,7 +8,7 @@ All 2,213 sample points on the 74 mapped road bridge paths within 300 m of the r
 
 ### Rules for joining roads to bridges
 
-The road check enumerates the 76 ordinary approaches from the actual deck definitions. It covers 186 lane centres, including the outermost lanes. It also checks the three custom station joints separately. These checks complement the plan survey, which cannot detect height errors or a road ending just beyond the deck.
+The road check enumerates the 74 ordinary approaches from the actual deck definitions. It covers 182 lane centres, including the outermost lanes. It also checks the three custom station joints and the three Legerova connections separately. These checks complement the plan survey, which cannot detect height errors or a road ending just beyond the deck.
 
 1. **Identify the connected road and its level.** Use the surveyed path and direction. Keep bridge decks, tunnel floors and ground separate. At one plan coordinate, several triangles may be valid. For this demo the street index picks asphalt closest to the intended ground elevation. A line painted on terrain or another deck below cannot substitute for a connection.
 2. **Follow each lane across the joint.** A road centreline can lie in a median. For each lane, require street triangles at the proposed landing and one metre farther along. Sample the intermediate bank every metre so a sound endpoint cannot hide a hump or dip.
@@ -28,7 +28,9 @@ For a mapped underpass, test the lower route as well as the approaches above. Th
 
 ### Wilsonova details
 
-The two Wilsonova ramps instead meet the main bridge at a shared elevated joint. Its outside lanes taper over the next 62 m.
+At the north tunnel portal, Legerova starts at the edge of the Vinohradská junction. The two-lane road widens to three and then four lanes. The last lane branches towards the Opera. The fork uses the first transverse sections of both downstream decks from `wilsonova-access.json`, bypassing the ground fitter at those shared joints. The crossing test probes the junction, both deck seams, the width of the turn and the road surface against terrain and street triangles. Lane tapers and kerb positions are approximate.
+
+The two Wilsonova ramps farther north meet the main bridge at a shared elevated joint. Its outside lanes taper over the next 62 m.
 
 At the station, a continuous six-lane approach splits into the main road and both ramps. Its cross sections, lane markings and street furniture are approximate. The test samples the three joints and checks the terrain against the pavement every two metres along the approach.
 
