@@ -1,3 +1,4 @@
+import { gradeWilsonova } from "./wilsonova.js";
 import { clearBridgeSites } from "./corridor.js";
 import gardens from "./courtyards.json";
 import { station as buildSmichov } from "./smichov.js";
@@ -250,6 +251,7 @@ const heights = new Uint16Array(height),
   step = 250 / 62;
 for (let i = w + 1; i < heights.length; i++)
   heights[i] += heights[i - 1] + heights[i - w] - heights[i - w - 1];
+gradeWilsonova(heights, w, base, step);
 let planner = flightPlanner(heights, w, step, base);
 const land = new T.MeshLambertMaterial({ map, side: T.DoubleSide });
 terrain(heights, w, h, base, step, (g) => mesh(g, land, scene, false));

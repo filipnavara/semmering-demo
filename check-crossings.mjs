@@ -1,3 +1,4 @@
+import { gradeWilsonova, stationPoint } from "./wilsonova.js";
 import { roadLevel } from "./terrain.js";
 import { gunzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
@@ -52,12 +53,11 @@ tramBridges(
 const tramStructures = structures.length;
 upperViaduct(pos, mesh);
 const roadStart = structures.length;
-const pavement = roadLevel(
-  new Uint16Array(gunzipSync(readFileSync("public/land.bin")).buffer),
-  w.w,
-  w.base,
-  250 / 62,
+const terrainHeights = new Uint16Array(
+  gunzipSync(readFileSync("public/land.bin")).buffer,
 );
+gradeWilsonova(terrainHeights, w.w, w.base, 250 / 62);
+const pavement = roadLevel(terrainHeights, w.w, w.base, 250 / 62);
 roadBridges(beam, mesh, [], pavement);
 const flyover = structures
   .slice(roadStart)
@@ -113,13 +113,13 @@ function streetAt(x, n) {
   }
 }
 for (const [x, n] of [
-  [-2127, 2790.2],
-  [-2121, 2787],
+  ...[-9, -5, -2, 2, 5, 9].map((d) => {
+    const p = stationPoint(2649, 1.15 + d, 210);
+    return [p.x, -p.z];
+  }),
   [-2007.1, 3609.8],
   [-2013.9, 3609.2],
-  [-2080.6, 2834.2],
   [-2022.9, 2947],
-  [-2150.2, 2771.2],
   [-2060.4, 2939.4],
   [-1998.8, 3013.9],
   [-2031.3, 3019.9],
@@ -134,6 +134,51 @@ for (const [x, n] of [
   const gap = Math.min(...hits.map((h) => Math.abs(h.point.y - street)));
 
   assert(gap < 0.15, "road join " + x + "," + n + " misses pavement");
+}
+// Exercise both sides of each transverse joint and the lanes between
+// them. Ground-level street samples alone miss holes in a raised ramp.
+const asphalt = (q) => {
+  ray.set(q, new V(0, -1, 0));
+  return ray
+    .intersectObjects(surfaces, false)
+    .find(
+      (o) =>
+        new T.Color()
+          .fromBufferAttribute(o.object.geometry.attributes.color, o.face.a)
+          .getHex() === 0x5b5e61,
+    )?.point.y;
+};
+for (const [s, d, width] of [
+  [2769, -15.7, 3.8],
+  [2793.4, 0, 6.7],
+  [2847, 18.425, 4.6],
+]) {
+  for (const f of [-1, -0.5, 0, 0.5, 1]) {
+    const sides = [-0.05, 0.05].map((ds) =>
+      asphalt(stationPoint(s + ds, d + width * f, 217)),
+    );
+    assert(Math.abs(sides[0] - sides[1]) < 0.02, "Wilsonova splice at " + s);
+  }
+}
+for (let s = 2652; s < 2885; s += 2) {
+  for (let d = -23; d <= 24; d++) {
+    const q = stationPoint(s, d, 217),
+      road = asphalt(q);
+    if (Math.abs(d) < 6) assert(road, "Missing Wilsonova carriageway at " + s);
+    if (road !== undefined)
+      assert(
+        road >= pavement(q) - 0.01,
+        "Terrain over Wilsonova at " + s + "," + d,
+      );
+  }
+}
+for (let d = 54; d < 167; d += 3) {
+  const q = stationPoint(2853, d, 210);
+  assert.equal(
+    streetAt(q.x, -q.z),
+    undefined,
+    "Station passage rendered on tracks",
+  );
 }
 for (const x of [-2013, -2007, -2004, -1994, -1984, -1981, -1976]) {
   for (const n of [3182.9, 3183.1]) {

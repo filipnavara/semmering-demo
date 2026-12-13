@@ -316,9 +316,23 @@ def build(root):
             ([(-1997, 3020), (-1998, 3014), (-1996, 3006), (-1992, 2998)], 3.9),
             ([(-1997, 3019), (-2001, 3010), (-2008, 3003), (-2016, 2998)], 3.2),
             ([(-2027, 3028), (-2033, 3016), (-2041, 2985)], 4.7),
-            ([(-2118, 2799), (-2107.7, 2819)], 7.8),
         ]
     ]
+    # Station coordinates match wilsonova.js. The underground passage and
+    # its platform stairs must not be draped across the tracks as asphalt.
+    def station(s, d):
+        return (-2121.4 + (s - 2793.4) * .5 + d * 2 / np.sqrt(5),
+                s - d / np.sqrt(5))
+
+    station_mask = sh.union_all([
+        sh.Polygon([station(s, d) for s, d in outline])
+        for outline in [
+            [(2744, 25), (2766, 25), (2766, 55), (2744, 55)],
+            [(2828, 45), (2872, 45), (2872, 182), (2828, 182)],
+            [(2650, -16), (2700, -18), (2755, -22), (2872, -22),
+             (2872, 30), (2740, 30), (2700, 19), (2650, 18)],
+        ]
+    ])
     output = bytearray()
     counts = np.zeros(8, int)
     for i, j in np.ndindex((world["w"] - 1) // 62, (world["h"] - 1) // 62):
@@ -338,6 +352,9 @@ def build(root):
             roads = sh.union_all([shape for style, shape in items if style == 3])
             extra = sh.union_all(nearby).difference(roads)
             items.extend((3, part) for part in sh.get_parts(extra) if part.area > 0.01)
+        if station_mask.distance(sh.Point(origin + 125)) < 180:
+            items = [(style, shape if style in (4, 6, 7) else shape.difference(station_mask))
+                     for style, shape in items]
         if (i + 35, j + 37) in [(60, 63), (61, 63)]:
             # Drape the missing section with the same offsets as the adjoining rails.
             for line in wilsonova_trams():

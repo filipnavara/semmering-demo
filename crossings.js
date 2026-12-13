@@ -1,3 +1,4 @@
+import { transverse, forecourt, stationJoint } from "./wilsonova.js";
 import { corridorBridges } from "./corridor.js";
 import * as T from "three";
 
@@ -142,6 +143,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
       sharedTram = false,
       openEnds = 0,
       merge = false,
+      station = false,
       elevatedEnd = false,
       squareEnd = false,
       opening,
@@ -170,6 +172,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
         .normalize(),
     );
     // Give all three decks the same transverse joint at the merge.
+    if (station) cross[0].copy(transverse);
     if (squareEnd) cross.at(-1).set(1, 0, 0);
     if (merge) for (const i of [11, 12, 13]) cross[i].set(1, 0, 0);
     const at = (i, x, y = 0) =>
@@ -178,8 +181,11 @@ export function roadBridges(beam, mesh, lamps = [], level) {
         .addScaledVector(cross[i], x)
         .add(new T.Vector3(0, y, 0));
     const layers = new Map();
-    const landings =
-      road && level ? (elevatedEnd ? [0] : [0, axis.length - 1]) : [];
+    const landings = [];
+    if (road && level) {
+      if (!station) landings.push(0);
+      if (!elevatedEnd) landings.push(axis.length - 1);
+    }
     for (const i of landings) {
       // Correct small survey offsets, keeping the deck above the higher
       // lane on a cambered road. Do not follow cliffs outside the road.
@@ -206,6 +212,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
       if (!layers.has(color)) layers.set(color, []);
       layers.get(color).push(a, b, c, a, c, d);
     };
+    if (merge) forecourt(panel, beam, lamps, clearance, level);
     // Feather the last few metres into the actual pavement across
     // the whole carriageway, including the shoulders. Close exposed edges.
     for (const i of landings) {
@@ -515,7 +522,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
   // Wilsonova and the northern approach to the magistrála, IPR 1000509.
   // Leave the curved Bolzanova tramway between the first two bents.
   const wilsonova = [
-    [-2121.4, 2793.4, 210.03],
+    stationJoint(2793.4, 0),
     [-2087.75, 2856, 209.53],
     [-2076, 2877, 209],
     [-2056.3, 2914, 208.3],
@@ -542,6 +549,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
     [-2010, 3604, 193.12],
   ];
   deck(wilsonova, 9.55, 4, {
+    station: true,
     merge: true,
     depth: 1.2,
     bottom: -17,
@@ -554,7 +562,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
   // separate grades. Keep both clear of the tram curve beneath them.
   deck(
     [
-      [-2078, 2839, 208.4],
+      stationJoint(2847, 18.425),
       [-2057.5, 2875, 206.03],
       [-2047.4, 2895, 205.47],
       [-2037, 2915, 204.05],
@@ -564,6 +572,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
     5.5,
     3,
     {
+      station: true,
       depth: 0.88,
       piers: [
         [1, 0],
@@ -573,7 +582,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
   );
   deck(
     [
-      [-2147.6, 2776, 210.22],
+      stationJoint(2769, -15.7),
       [-2123.8, 2822, 209.25],
       [-2105.5, 2855, 209.04],
       [-2094.2, 2875, 207.68],
@@ -584,6 +593,7 @@ export function roadBridges(beam, mesh, lamps = [], level) {
     4.5,
     2,
     {
+      station: true,
       depth: 1,
       piers: [
         [1, 0],
