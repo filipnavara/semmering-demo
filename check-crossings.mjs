@@ -1,3 +1,4 @@
+import { roadLevel } from "./terrain.js";
 import { gunzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -51,7 +52,13 @@ tramBridges(
 const tramStructures = structures.length;
 upperViaduct(pos, mesh);
 const roadStart = structures.length;
-roadBridges(beam, mesh);
+const pavement = roadLevel(
+  new Uint16Array(gunzipSync(readFileSync("public/land.bin")).buffer),
+  w.w,
+  w.base,
+  250 / 62,
+);
+roadBridges(beam, mesh, [], pavement);
 const flyover = structures
   .slice(roadStart)
   .filter(
@@ -67,6 +74,78 @@ const ray = new T.Raycaster();
 const surfaces = structures
   .slice(roadStart)
   .filter((o) => o.geometry.attributes.color);
+// Probe the overlapping metre of asphalt at each end against the baked
+// street itself, so a valid deck suspended above a missing tile fails.
+const streetData = gunzipSync(readFileSync("public/streets.bin"));
+function streetAt(x, n) {
+  const point = new V(x, 0, n),
+    a = new V(),
+    b = new V(),
+    c = new V(),
+    bary = new V();
+  for (let i = 0; i < streetData.length;) {
+    const u = streetData.readFloatLE(i),
+      v = streetData.readFloatLE(i + 4),
+      count = streetData.readUInt32LE(i + 8);
+    const start = i + 12;
+    i = start + 7 * count;
+    if (x < u || x > u + 250 || n < v || n > v + 250) continue;
+    const read = (out, j) => {
+      const k = start + j * 6;
+      out.set(
+        u + streetData.readInt16LE(k) / 100,
+        0,
+        v + streetData.readInt16LE(k + 2) / 100,
+      );
+      return 180 + streetData.readInt16LE(k + 4) / 100 + 0.032;
+    };
+    for (let j = 0; j < count; j += 3) {
+      if (streetData[start + 6 * count + j] !== 3) continue;
+      const h0 = read(a, j),
+        h1 = read(b, j + 1),
+        h2 = read(c, j + 2);
+      if (
+        T.Triangle.getBarycoord(point, a, b, c, bary) &&
+        Math.min(bary.x, bary.y, bary.z) >= 0
+      )
+        return h0 * bary.x + h1 * bary.y + h2 * bary.z;
+    }
+  }
+}
+for (const [x, n] of [
+  [-2127, 2790.2],
+  [-2121, 2787],
+  [-2007.1, 3609.8],
+  [-2013.9, 3609.2],
+  [-2080.6, 2834.2],
+  [-2022.9, 2947],
+  [-2150.2, 2771.2],
+  [-2060.4, 2939.4],
+  [-1998.8, 3013.9],
+  [-2031.3, 3019.9],
+  [-3636.7, -1042.45],
+  [-3986, -1044],
+  [-4118, -2541.6],
+  [-4104, -2541.6],
+]) {
+  const street = streetAt(x, n);
+  ray.set(new V(x, 225, -n), new V(0, -1, 0));
+  const hits = ray.intersectObjects(surfaces, false);
+  const gap = Math.min(...hits.map((h) => Math.abs(h.point.y - street)));
+
+  assert(gap < 0.15, "road join " + x + "," + n + " misses pavement");
+}
+for (const x of [-2013, -2007, -2004, -1994, -1984, -1981, -1976]) {
+  for (const n of [3182.9, 3183.1]) {
+    ray.set(new V(x, 205, -n), new V(0, -1, 0));
+    assert(
+      ray
+        .intersectObjects(surfaces, false)
+        .some((h) => Math.abs(h.point.y - 203) < 0.02),
+      "Wilsonova merge gap at " + x,
+    );
+  }
+}
 for (const [name, x, n, h] of [
   ["Podvinný mlýn", 1491, 5557, 192.2],
   ["Nad Kolčavkou", 1198, 5462, 189.9],

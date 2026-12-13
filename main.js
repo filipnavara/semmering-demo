@@ -5,7 +5,7 @@ import { tower, castle } from "./skyline.js";
 import { railAudio } from "./sound.js";
 import { traffic, sidings } from "./traffic.js";
 import { cityElefant, spacing } from "./cityelefant.js";
-import { terrain } from "./terrain.js";
+import { roadLevel, terrain } from "./terrain.js";
 import {
   placeMuseum,
   clearMuseum,
@@ -370,9 +370,12 @@ const extra = new Float32Array(grove);
 for (let i = 0; i < extra.length; i += 5) trees.push(extra.subarray(i, i + 5));
 // Protect the clearances of all sidings, including the line below each bridge.
 const lamps = [];
-const bridgeClearance = roadBridges(beam, mesh, lamps).concat(
-  zlichov(beam, mesh),
-);
+const bridgeClearance = roadBridges(
+  beam,
+  mesh,
+  lamps,
+  roadLevel(heights, w, base, step),
+).concat(zlichov(beam, mesh));
 // Keep trees off the exposed tram curve between Wilsonova and the
 // railway subway, including the low approach beneath the slip road.
 const bolzanova = new T.CatmullRomCurve3(

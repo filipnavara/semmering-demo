@@ -86,14 +86,12 @@ export function corridorBridges(deck, beam) {
       [-1981.16, 3134, 203.76],
       [-1979.93, 3150.21, 203.72],
       [-1979.3, 3170, 203.35],
-      [-1980, 3185.9, 203.05],
-      [-1982.5, 3208, 203.02],
-      [-1988.11, 3239.41, 202.43],
+      [-1979.8, 3183, 203],
     ],
     4.55,
     2,
-    [1, 2, 3, 5, 7],
-    { openEnds: 2 },
+    [1, 2, 3, 5, 6],
+    { elevatedEnd: true, squareEnd: true },
   );
   viaduct(
     [
@@ -103,14 +101,12 @@ export function corridorBridges(deck, beam) {
       [-2015.9, 3084, 203.2],
       [-2013, 3117, 203.7],
       [-2010.47, 3152.18, 203.72],
-      [-2006.8, 3189.32, 203.03],
-      [-2005, 3201.48, 203.01],
-      [-1997.18, 3235.65, 202.52],
+      [-2008.9, 3183, 203],
     ],
     5.45,
     3,
     [1, 3, 4, 5, 6],
-    { openEnds: 2 },
+    { elevatedEnd: true, squareEnd: true },
   );
   // Curved station access alongside the Opera.
   viaduct(
@@ -281,7 +277,7 @@ export function corridorBridges(deck, beam) {
     4.55,
     2,
     [1, 2, 4, 6, 8],
-    { openEnds: 1 },
+    { openEnds: 1, elevatedEnd: true },
   );
   // Carry the interchange across the Vltava to the opposite bank.
   viaduct(
@@ -294,14 +290,19 @@ export function corridorBridges(deck, beam) {
       [-4191, -2290, 202.6],
       [-4167, -2338, 203.05],
       [-4143.5, -2381, 203.55],
-      [-4126, -2435, 203.66],
-      [-4119, -2488, 202.05],
-      [-4117, -2528, 202],
+      [-4124, -2435, 203.82],
+      [-4113, -2488, 203.15],
+      [-4111, -2509, 202.71],
+      [-4111, -2536, 202.15],
     ],
     15.6,
     8,
     [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    { depth: 2.05, abutments: [0, 10], opening: (i, f) => i === 3 && f === 1 },
+    {
+      depth: 2.05,
+      abutments: [0, 11],
+      opening: (i, f) => (i === 3 || i === 4) && f === 1,
+    },
   );
   // Dalejský potok and the short culverts west of the valley.
   span([-4782.02, -2425.1, 201.85], [-4757.38, -2424.65, 201.61], 4.9);

@@ -61,3 +61,24 @@ function accumulate(array, i, x, y, z) {
   array[i + 1] += y;
   array[i + 2] += z;
 }
+
+// Streets are clipped to these same two triangles per terrain cell.
+// Bilinear sampling can miss the street by metres at a cutting.
+export function roadLevel(heights, w, base, step) {
+  return ({ x, z }) => {
+    const u = (x - base[0]) / step,
+      v = (-z - base[1]) / step;
+    const i = Math.floor(u),
+      j = Math.floor(v),
+      a = u - i,
+      b = v - j,
+      k = i + j * w;
+    const h =
+      a + b <= 1
+        ? (1 - a - b) * heights[k] + a * heights[k + 1] + b * heights[k + w]
+        : (a + b - 1) * heights[k + w + 1] +
+          (1 - a) * heights[k + w] +
+          (1 - b) * heights[k + 1];
+    return h / 100 + 0.032;
+  };
+}

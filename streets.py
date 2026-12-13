@@ -306,16 +306,38 @@ def build(root):
         (sh.LineString([(-4792, -418), (-4803, -446)]).buffer(6), 275.8),
         (sh.LineString([(-4027, -1084), (-4065, -1129)]).buffer(9), 201.0),
     ]
+    # The road polygons omit parts of the bus/tram reservation and the
+    # short links between the elevated ramps and the crossroads.
+    links = [
+        sh.LineString(points).buffer(width, cap_style="flat")
+        for points, width in [
+            ([(-3644, -1042.5), (-3610, -1042), (-3597, -1044), (-3581, -1048)], 3.8),
+            ([(-3979, -1044), (-3990, -1044), (-4005, -1045)], 3.8),
+            ([(-1997, 3020), (-1998, 3014), (-1996, 3006), (-1992, 2998)], 3.9),
+            ([(-1997, 3019), (-2001, 3010), (-2008, 3003), (-2016, 2998)], 3.2),
+            ([(-2027, 3028), (-2033, 3016), (-2041, 2985)], 4.7),
+            ([(-2118, 2799), (-2107.7, 2819)], 7.8),
+        ]
+    ]
     output = bytearray()
     counts = np.zeros(8, int)
     for i, j in np.ndindex((world["w"] - 1) // 62, (world["h"] - 1) // 62):
         origin = base + np.array([i, j]) * 250
-        if tree.query(origin + 125)[0] > 480:
+        # Include the far bank of Barrandov and the north end of
+        # Wilsonova even when the railway curves out of tile range.
+        if tree.query(origin + 125)[0] > 480 and (i+35, j+37) not in {
+            (61, 66), (61, 67), (52, 42), (52, 41), (53, 48), (54, 48)
+        }:
             continue
         t = json.load(
             open(root / f"public/data/praha_now/tiles/{i + 35}_{j + 37}.json")
         )
         items = list(markings(t))
+        nearby = [link for link in links if link.distance(sh.Point(origin + 125)) < 180]
+        if nearby:
+            roads = sh.union_all([shape for style, shape in items if style == 3])
+            extra = sh.union_all(nearby).difference(roads)
+            items.extend((3, part) for part in sh.get_parts(extra) if part.area > 0.01)
         if (i + 35, j + 37) in [(60, 63), (61, 63)]:
             # Drape the missing section with the same offsets as the adjoining rails.
             for line in wilsonova_trams():

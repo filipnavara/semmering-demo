@@ -119,7 +119,7 @@ export function upperViaduct(pos, mesh) {
   return mesh(g, mat);
 }
 
-export function roadBridges(beam, mesh, lamps = []) {
+export function roadBridges(beam, mesh, lamps = [], level) {
   const clearance = [];
   const asphalt = 0x5b5e61,
     concrete = 0xaea99d,
@@ -142,6 +142,8 @@ export function roadBridges(beam, mesh, lamps = []) {
       sharedTram = false,
       openEnds = 0,
       merge = false,
+      elevatedEnd = false,
+      squareEnd = false,
       opening,
     } = {},
   ) {
@@ -167,12 +169,28 @@ export function roadBridges(beam, mesh, lamps = []) {
         .cross(new T.Vector3(0, 1, 0))
         .normalize(),
     );
+    // Give all three decks the same transverse joint at the merge.
+    if (squareEnd) cross.at(-1).set(1, 0, 0);
+    if (merge) for (const i of [11, 12, 13]) cross[i].set(1, 0, 0);
     const at = (i, x, y = 0) =>
       axis[i]
         .clone()
         .addScaledVector(cross[i], x)
         .add(new T.Vector3(0, y, 0));
     const layers = new Map();
+    const landings =
+      road && level ? (elevatedEnd ? [0] : [0, axis.length - 1]) : [];
+    for (const i of landings) {
+      // Correct small survey offsets, keeping the deck above the higher
+      // lane on a cambered road. Do not follow cliffs outside the road.
+      const p = axis[i],
+        h = level(p);
+      const high = Math.max(
+        h,
+        ...[-0.65, 0.65].map((f) => level(at(i, curb * f))),
+      );
+      p.y = h + Math.min(0.32, high - h) + 0.06;
+    }
     for (let i = 1; i < axis.length; i++) {
       const count = Math.ceil(axis[i - 1].distanceTo(axis[i]) / 4);
       for (let j = 0; j <= count; j++)
@@ -188,6 +206,68 @@ export function roadBridges(beam, mesh, lamps = []) {
       if (!layers.has(color)) layers.set(color, []);
       layers.get(color).push(a, b, c, a, c, d);
     };
+    // Feather the last few metres into the actual pavement across
+    // the whole carriageway, including the shoulders. Close exposed edges.
+    for (const i of landings) {
+      const dir = cross[i]
+        .clone()
+        .cross(new T.Vector3(0, 1, 0))
+        .multiplyScalar(i === 0 ? 1 : -1);
+      const cols = 2 * Math.ceil(width),
+        rows = 6;
+      // Use the far edge as the grade target. A dip in a terrain cell
+      // between the bank and the deck must not put a kink in the road.
+      const point = (fraction, k) => {
+        const t = k / rows;
+        const start = at(i, fraction * width);
+        const end = at(i, offset + fraction * curb).addScaledVector(dir, rows);
+        const target = level(end) + 0.02;
+        end.y = Math.max(target, start.y - rows * 0.14);
+        const p = start.lerp(end, t);
+        // Keep paint visible on a mild crown without following an
+        // unrelated hillside or a lower road at the edge.
+        p.y += T.MathUtils.clamp(level(p) + 0.02 - p.y, 0, 0.15) * t;
+        return p;
+      };
+      const row = (k) =>
+        Array.from({ length: cols + 1 }, (_, j) =>
+          point((2 * j) / cols - 1, k),
+        );
+      let prev = row(0);
+      for (let k = 1; k <= rows; k++) {
+        const next = row(k);
+        for (let j = 0; j < cols; j++)
+          panel(asphalt, prev[j], prev[j + 1], next[j + 1], next[j]);
+        for (const j of [0, cols]) {
+          const a = prev[j],
+            b = next[j];
+          const base = (p) => p.clone().setY(Math.min(p.y, level(p)) - 0.12);
+          panel(concrete, a, b, base(b), base(a));
+        }
+        prev = next;
+      }
+      if (!tram && !sharedTram) {
+        for (let j = 1; j < lanes; j++) {
+          const x = (j - lanes / 2) * laneWidth;
+          const median = lanes >= 4 && j === lanes / 2;
+          const mark = (dx, k) => {
+            const f = (x + dx) / T.MathUtils.lerp(width, curb, k / rows);
+            const p = point(f, k);
+            p.y += 0.035;
+            return p;
+          };
+          const start = median ? 0 : 0.5,
+            end = median ? rows : 2.7;
+          panel(
+            paint,
+            mark(-0.08, start),
+            mark(0.08, start),
+            mark(0.08, end),
+            mark(-0.08, end),
+          );
+        }
+      }
+    }
     for (let i = 1; i < axis.length; i++) {
       const n = Math.ceil(axis[i].distanceTo(axis[i - 1]) / 2.3);
       const line = (x, y, w, h, color) =>
@@ -198,6 +278,85 @@ export function roadBridges(beam, mesh, lamps = []) {
       };
       strip(-width, width, -depth, concrete);
       strip(-width, width, 0, road ? asphalt : 0xc2b7a3);
+      // Wilsonova: the two ramps end flush at section 11. Narrow
+      // their outside shoulders to the main road over the next 62 m.
+      if (merge && (i === 12 || i === 13)) {
+        for (const f of [-1, 1]) {
+          const extra = f > 0 ? 9.1 : 10.9;
+          const edge = (j, inset, h) =>
+            at(j, f * (width + (extra * (13 - j)) / 2 - inset), h);
+          const ribbon = (d, h, D, H, color) =>
+            panel(
+              color,
+              edge(i - 1, d, h),
+              edge(i, d, h),
+              edge(i, D, H),
+              edge(i - 1, D, H),
+            );
+
+          panel(
+            asphalt,
+            edge(i - 1, 0, 0),
+            edge(i, 0, 0),
+            at(i, f * width, 0),
+            at(i - 1, f * width, 0),
+          );
+          panel(
+            concrete,
+            edge(i - 1, 0, -depth),
+            edge(i, 0, -depth),
+            at(i, f * width, -depth),
+            at(i - 1, f * width, -depth),
+          );
+          ribbon(0, -depth, 0, 0.14, concrete);
+          strip(f * 0.08, f * 0.2, 0.04, paint);
+          const shoulder = (j, x, y) =>
+            edge(
+              j,
+              T.MathUtils.lerp(
+                f > 0 ? 0.65 : 0.725,
+                width - curb,
+                (j - 11) / 2,
+              ) + x,
+              y,
+            );
+          panel(
+            0xbfb8ab,
+            edge(i - 1, 0, 0.14),
+            edge(i, 0, 0.14),
+            shoulder(i, 0, 0.14),
+            shoulder(i - 1, 0, 0.14),
+          );
+          panel(
+            paint,
+            shoulder(i - 1, 0.16, 0.04),
+            shoulder(i, 0.16, 0.04),
+            shoulder(i, 0.29, 0.04),
+            shoulder(i - 1, 0.29, 0.04),
+          );
+          for (const y of [0.56, 1.14])
+            beam(edge(i - 1, 0.14, y), edge(i, 0.14, y), 0.078, 0.079, iron);
+          for (let j = 0; j < n; j++) {
+            const p = edge(i - 1, 0.14, 0).lerp(edge(i, 0.14, 0), j / n);
+            beam(
+              p,
+              p.clone().add(new T.Vector3(0, 1.17, 0)),
+              0.083,
+              0.083,
+              iron,
+            );
+          }
+          for (let j = 0; j < n; j += 4)
+            strip(
+              f * (curb - 0.29),
+              f * (curb - 0.16),
+              0.041,
+              paint,
+              j / n,
+              (j + 1) / n,
+            );
+        }
+      }
       if (sharedTram) {
         for (const x of [-1.76, 1.76]) {
           for (const d of [-0.755, 0.755]) {
@@ -228,7 +387,7 @@ export function roadBridges(beam, mesh, lamps = []) {
         if (
           opening?.(i, f) ||
           i > axis.length - 1 - openEnds ||
-          (merge && i >= 11 && i <= 13)
+          (merge && i >= 12 && i <= 13)
         )
           continue;
         line(x, 0.045, 0.32, 0.25, concrete);
@@ -356,8 +515,8 @@ export function roadBridges(beam, mesh, lamps = []) {
   // Wilsonova and the northern approach to the magistrála, IPR 1000509.
   // Leave the curved Bolzanova tramway between the first two bents.
   const wilsonova = [
-    [-2107.7, 2819, 209.59],
-    [-2087.75, 2856, 209],
+    [-2121.4, 2793.4, 210.03],
+    [-2087.75, 2856, 209.53],
     [-2076, 2877, 209],
     [-2056.3, 2914, 208.3],
     [-2040.35, 2947.55, 207.8],
@@ -377,9 +536,10 @@ export function roadBridges(beam, mesh, lamps = []) {
     [-1994.9, 3413, 197.8],
     [-1996.65, 3448, 197],
     [-1999.5, 3490, 196],
-    [-2002.6, 3525, 194.9],
-    [-2005, 3548, 194.2],
-    [-2007, 3576, 193.3],
+    [-2002.6, 3525, 195.19],
+    [-2005, 3548, 194.65],
+    [-2007.5, 3576, 194.03],
+    [-2010, 3604, 193.12],
   ];
   deck(wilsonova, 9.55, 4, {
     merge: true,
@@ -394,7 +554,7 @@ export function roadBridges(beam, mesh, lamps = []) {
   // separate grades. Keep both clear of the tram curve beneath them.
   deck(
     [
-      [-2064.2, 2863, 206.55],
+      [-2078, 2839, 208.4],
       [-2057.5, 2875, 206.03],
       [-2047.4, 2895, 205.47],
       [-2037, 2915, 204.05],
@@ -413,7 +573,7 @@ export function roadBridges(beam, mesh, lamps = []) {
   );
   deck(
     [
-      [-2138.3, 2795.5, 209.7],
+      [-2147.6, 2776, 210.22],
       [-2123.8, 2822, 209.25],
       [-2105.5, 2855, 209.04],
       [-2094.2, 2875, 207.68],

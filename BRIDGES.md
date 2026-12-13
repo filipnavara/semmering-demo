@@ -6,6 +6,12 @@ Distances are approximate positions on the ride from Praha-Vysočany. For bridge
 
 All 2,213 sample points on the 74 mapped road bridge paths within 300 m of the ride fall on modeled asphalt within the 0.5 m edge tolerance. This includes all 16 paths that cross the ride directly. Separate carriageways can share a deck.
 
+### Road connections
+
+At street level each deck has a six-metre transition to the pavement, sampled on the same terrain triangles used by the street renderer. The two Wilsonova ramps instead meet the main bridge at a shared elevated joint. Its outside lanes taper over the next 62 m.
+
+The crossing test compares 14 approach samples at Wilsonova, Dvorecký most and Barrandov with the street triangles in `public/streets.bin`, with a 15 cm tolerance. It checks seven points on either side of the Wilsonova joint within 2 cm of the common deck height. These targeted height checks complement the plan coverage survey.
+
 ## Wilsonova and the station approaches
 
 | Ride km | Modeled structure | Evidence |
