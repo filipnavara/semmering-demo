@@ -10,7 +10,7 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 
 - Space toggles playback. The speed button cycles through 1×, 2×, 3× and 6×.
 - C cycles through Chase, Cab, Aerial and Scenic. Drag to turn, scroll to zoom, double-click to reset the view.
-- Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha hlavní nádraží, Praha-Smíchov and Praha-Žvahov. Scenic flies over both tunnels with a live magnified cutaway of the train. Chase and Aerial temporarily switch to Cab. Press C in a tunnel to toggle between Cab and Scenic.
+- Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha hlavní nádraží, Praha-Smíchov and Praha-Žvahov. Aerial and Scenic fly over both tunnels with a live magnified cutaway of the train. Chase temporarily switches to Cab. Press C in a tunnel to cycle through Cab, Aerial and Scenic.
 - Use the moon button or press **N** to switch between daylight and night at any point in the ride.
 - Sound is synthesized and initially muted.
 

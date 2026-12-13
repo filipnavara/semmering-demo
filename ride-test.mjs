@@ -28,7 +28,7 @@ try {
   await page.keyboard.press("n");
   assert.equal(await page.getAttribute("#night", "aria-pressed"), "false");
   assert.equal(await page.inputValue("#seek"), paused);
-  // Scenic flies above the bore while Cab stays inside.
+  // Both flyovers stay outside while Cab stays in the bore.
   async function seek(metres) {
     await page.locator("#seek").evaluate((el, m) => {
       el.value = m;
@@ -51,12 +51,20 @@ try {
   const cab = await tunnelView();
   assert.equal(await page.textContent("#camera"), "Cab");
   await page.keyboard.press("c");
+  assert.equal(await page.textContent("#camera"), "Aerial");
+  assert(!(await tunnelView()).equals(cab), "Aerial switched to Cab");
+  for (const d of [3600, 4200, 4900, 5250, 6450, 6700, 7450, 7900, 6700]) {
+    await seek(d);
+    assert.equal(await page.textContent("#camera"), "Aerial");
+  }
+  await page.keyboard.press("c");
   assert.equal(await page.textContent("#camera"), "Scenic");
   assert(!(await tunnelView()).equals(cab), "Missing Scenic cutaway");
   await seek(4200);
   assert.equal(await page.textContent("#camera"), "Scenic");
   await page.keyboard.press("c");
   assert.equal(await page.textContent("#camera"), "Cab");
+  await page.keyboard.press("c");
   await page.keyboard.press("c");
   for (const d of [4880, 4950, 5180, 5184, 5230, 5710, 13698, 14352]) {
     await seek(d);

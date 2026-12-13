@@ -731,7 +731,7 @@ function ui() {
           : "Play");
   $("camera").innerHTML =
     icon("M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 .01 0") +
-    cameras[tunnel && mode !== 3 ? 1 : mode];
+    cameras[tunnel && mode === 0 ? 1 : mode];
 }
 function jump(s) {
   preview = false;
@@ -762,7 +762,7 @@ $("speed").onclick = () => {
   $("speed").textContent = rate + "×";
 };
 $("camera").onclick = () => {
-  mode = tunnel ? (mode === 3 ? 1 : 3) : (mode + 1) % 4;
+  mode = tunnel ? (mode < 2 ? 2 : mode === 2 ? 3 : 1) : (mode + 1) % 4;
   resetLook();
   jump(distance);
 };
@@ -815,12 +815,21 @@ function frame(s) {
   const vitkovBore = northDistance > 3735 && northDistance < 5182;
   const inBore = (d > 408 && d < 1695) || vitkovBore;
   const scenic = !preview && mode === 3;
-  const inside = inBore && !scenic;
+  const aerial = !preview && mode === 2;
+  const flyover = inBore && (scenic || aerial);
+  const inside = inBore && !flyover;
+  // Follow the same bearing as the open-air shot, rising before each portal.
+  const above = (s, start, end) =>
+    T.MathUtils.smoothstep(s, start - 170, start + 80) *
+    (1 - T.MathUtils.smoothstep(s, end - 80, end + 170));
+  const lift = aerial
+    ? above(northDistance, 3735, 5182) * 50 + above(d, 408, 1695) * 32
+    : 0;
   if (tunnel !== inBore) {
     tunnel = inBore;
     ui();
   }
-  const darkness = scenic
+  const darkness = flyover
     ? 0
     : vitkovBore
       ? T.MathUtils.smoothstep(northDistance, 3780, 3835) *
@@ -841,7 +850,7 @@ function frame(s) {
     .lerp(new T.Color(0x18161b), darkness);
   scene.fog.density = (night.value ? 0.00165 : 0.00115) + 0.006 * darkness;
 
-  train(s, scenic && inBore ? 1 : darkness);
+  train(s, flyover ? 1 : darkness);
   let target = pos(s - 4, 0, 2.3),
     eye;
   if (preview) {
@@ -853,8 +862,8 @@ function frame(s) {
     eye = pos(s + 7, 0, 3.12);
     target = pos(s + 42, 0, 2.4);
   } else if (mode === 2) {
-    eye = pos(s - 83, 59, 107);
-    target = pos(s + 24);
+    eye = pos(s - 83, 59, 107 + lift);
+    target = pos(s + 24, 0, lift);
   } else if (mode === 3) {
     ({ eye, target } = flight(s, cam.aspect));
     spans(s, pos, cam.aspect, eye, target);
@@ -953,10 +962,10 @@ function frame(s) {
   sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
   water(d, performance.now() / 1000);
   // The cutaway fades as the camera leaves the train for the memorial.
-  const capsule = scenic && inBore ? 1 - touring : 0;
+  const capsule = flyover ? 1 - touring : 0;
   const subject = cab
     ? target
-    : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4).lerp(
+    : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4 + lift).lerp(
         target,
         scenic && inBore ? 1 : touring,
       );
@@ -967,7 +976,7 @@ function frame(s) {
       : preview
         ? 0.008
         : mode === 2
-          ? 0.009
+          ? T.MathUtils.lerp(0.009, 0.003, Math.min(1, lift / 32))
           : T.MathUtils.lerp(0.0055, 0.002, scenic && inBore ? 1 : touring);
   photograph(
     scene,
