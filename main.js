@@ -1,5 +1,8 @@
+import gardens from "./courtyards.json";
+import { station as buildSmichov } from "./smichov.js";
+import { tower, castle } from "./skyline.js";
 import { railAudio } from "./sound.js";
-import { traffic } from "./traffic.js";
+import { traffic, sidings } from "./traffic.js";
 import { cityElefant, spacing } from "./cityelefant.js";
 import { terrain } from "./terrain.js";
 import { placeMuseum, clearMuseum } from "./museum.js";
@@ -21,12 +24,13 @@ import { barrandov, tramClearance } from "./tram.js";
 import { upperViaduct, roadBridges } from "./crossings.js";
 import { streets } from "./streets.js";
 import { passengers } from "./passengers.js";
-import { vltava } from "./water.js";
+import { vltava, launches } from "./water.js";
 import { equipment } from "./equipment.js";
 import { buildApproach } from "./approach.js";
 import {
   facadeCoordinates,
   cityMaterial,
+  rooftops,
   crown,
   grasses,
   shadeTerrain,
@@ -39,7 +43,7 @@ const $ = (id) => document.getElementById(id),
   V = T.Vector3,
   up = new V(0, 1, 0);
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(51, 1, 0.15, 2600);
+  cam = new T.PerspectiveCamera(51, 1, 0.15, 4900);
 const renderer = new T.WebGLRenderer({ canvas: $("view"), antialias: false });
 const photograph = miniature(renderer, cam);
 renderer.shadowMap.enabled = true;
@@ -77,7 +81,7 @@ function mesh(geo, mat, parent = scene, shadow = true) {
   return m;
 }
 const sky = mesh(
-  new T.SphereGeometry(2200, 40, 30),
+  new T.SphereGeometry(4700, 40, 30),
   new T.ShaderMaterial({
     side: T.BackSide,
     uniforms: { night },
@@ -308,6 +312,7 @@ async function addSection(id, city) {
     omitOperaShell(g);
     clearMemorial(g);
     clearMuseum(g);
+    rooftops(scene, g, elevation);
     mesh(g, buildings);
   }
   await streets(
@@ -347,7 +352,8 @@ function batch(geometry, items, material) {
   scene.add(m);
 }
 const groups = new Map();
-function put(g, p, size, c, q) {
+const identity = new T.Quaternion();
+function put(g, p, size, c, q = identity) {
   const key = [g, Math.floor(p.x / 240), Math.floor(p.z / 240)].join();
   if (!groups.has(key)) groups.set(key, [g, []]);
   groups.get(key)[1].push([p, size, c, q]);
@@ -430,6 +436,18 @@ for (const [x, y, z, H, R] of trees) {
     palette[Math.floor(rand() * palette.length)],
     new T.Quaternion().setFromAxisAngle(up, rand() * 6.28),
   );
+}
+// Raised beds, a linden and paving in the enclosed Prague courtyards.
+for (const [x, z, r] of gardens) {
+  const y = elevation({ x, z });
+  if (!Number.isFinite(y) || onTrack(x, y, z, r)) continue;
+  const point = (h) => new V(x, y + h, z);
+  put("box", point(-0.19), [1.33 * r, 0.58, 1.33 * r], 0xb8a893);
+  put("box", point(0.2), [0.84 * r, 0.34, 0.84 * r], 0x8c7c61);
+  put("box", point(0.38), [0.77 * r, 0.08, 0.77 * r], 0x697144);
+  put("trunk", point(0.45 * r), [0.17, r, 0.17], 0x89765a);
+  put("leaf", point(r), [0.58 * r, 0.65 * r, 0.58 * r], 0x83924d);
+  planner.mark(x - r, z - r, x + r, z + r, y + 1.65 * r);
 }
 function beam(a, b, width, height, color, kind = "box") {
   const v = b.clone().sub(a);
@@ -542,6 +560,7 @@ for (const [stop, name] of [
     for (const s of [stop - 23, stop + 17]) sign(name, s, 4.6 * f);
   }
 }
+const lightStation = buildSmichov(scene, pos, beam, lamps);
 equipment({ prefix, pos, beam, mesh, onTrack, elevation });
 // Island platforms between the widely spaced pairs at the station.
 for (const x of [-7.15, -26.35]) {
@@ -649,7 +668,6 @@ passengers(figures, mesh, pos, prefix, rand, groups, smichov);
 groups.clear();
 // Park a paired regional unit on the adjacent surveyed platform track.
 for (const [start, x] of [
-  [54 - prefix, 14],
   [42 - smichov, 14.55],
   [26, 9.4],
 ]) {
@@ -660,6 +678,9 @@ for (const [start, x] of [
     unit.lookAt(pos(d + 5, x, 0.46));
   }
 }
+let horizon;
+const sail = launches(scene, mesh);
+sidings(scene, mesh, trackLines);
 const moveTraffic = traffic(scene, mesh, trackLines, stops);
 const cars = [railcar(scene, mesh, true), railcar(scene, mesh, false)];
 const electric = cityElefant(scene, mesh);
@@ -692,6 +713,7 @@ const icon = (d, fill = "none") =>
   `<svg viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 function setNight(enabled) {
   night.value = enabled ? 1 : 0;
+  lightStation();
   document.body.classList.toggle("night", enabled);
   const button = $("night");
   button.setAttribute("aria-pressed", String(enabled));
@@ -977,7 +999,12 @@ function frame(s, speed) {
     const river =
       T.MathUtils.smoothstep(d, 3450, 3660) *
       (1 - T.MathUtils.smoothstep(d, 3960, 4120));
-    eye.lerp(pos(s + 40, 88, 36), river);
+    eye.lerp(pos(s - 38, -146, 44), river);
+    eye.y += river * (1 - river) * 188;
+    target.lerp(pos(s - 25, 0, 6), river);
+    const arrival = 1 - T.MathUtils.smoothstep(Math.abs(s), 65, 200);
+    eye.lerp(pos(s + 25, 34, 30), arrival);
+    target.lerp(pos(s - 8, -14, 4), arrival);
     // Look into the cutting from above the roofs at the Nusle portal.
     if (d >= 1695 && d < 1910)
       eye.lerp(pos(s + 27, 15, 37), 1 - T.MathUtils.smoothstep(d, 1780, 1910));
@@ -1061,6 +1088,8 @@ function frame(s, speed) {
     });
   }
   sky.position.copy(eye);
+  horizon?.(eye);
+  sail(d);
   sun.target.position.copy(at(s)).lerp(target, Math.max(operaView, museumView));
   sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
   water(d, performance.now() / 1000);
@@ -1233,6 +1262,25 @@ async function streamScenery() {
       },
     }));
   pending.push(
+    {
+      at: 5400,
+      load: async () => tower(scene, (await model("zizkov")).scene, true),
+    },
+    {
+      at: 9750,
+      load: async () => {
+        const [m, l] = await Promise.all([
+          model("hradcany-horizon"),
+          texture("hradcany-lights"),
+        ]);
+        horizon = castle(scene, m.scene, l);
+      },
+    },
+    {
+      at: 9900,
+      load: async () =>
+        tower(scene, (await model("petrin-tower")).scene, false),
+    },
     {
       at: 3800,
       load: () =>

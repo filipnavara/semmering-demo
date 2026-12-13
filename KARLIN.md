@@ -27,3 +27,11 @@ guided the elevations, glazing and colours. The basin follows OpenStreetMap.
 The [City of Prague’s museum panorama](https://virtualni.praha.eu/nocni/narodni-muzeum)
 and [photographs of the sculptural groups](https://www.payne.cz/3xS43787/NM.htm)
 informed the simplified figures. The surface atlas is drawn in code.
+
+## Prague skyline
+
+These models and textures come from Streets of Prague. The ride adapts their placement, atmospheric shading and night lighting.
+
+- The Žižkov TV Tower uses [IPR Praha CityGML](https://geoportalpraha.cz/data-a-sluzby/clanky-a-projekty/3D-model) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The cabins and small silhouettes of David Černý’s *Babies* follow [views of the tower](https://prague.eu/en/objevujte/prague-tv-tower-zizkov-television-tower/).
+- Petřín’s lattice, stairs and pavilion use the city survey, [Prague City Tourism photographs](https://praguecitytourism.com/care-for-cultural-heritage-and-operation-of-important-monuments/petrin-tower/) and [EXCON drawings](https://www.excon.cz/file_download/139).
+- The eight views of Prague Castle and the Hradčany hillside were rendered from the [2023 IPR Praha 3D mesh, CC BY](https://geoportalpraha.cz/data-a-sluzby/clanky-a-projekty/3D-model/3D-mesh). The evening atlas uses building outlines from [OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright) and the [Castle lighting brief](https://cceamoba.cz/media/pages/souteze/sph/76ac71dda2-1767975363/sph-p.01-outline-brief.pdf).

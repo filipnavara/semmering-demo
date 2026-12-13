@@ -34,11 +34,16 @@ The line badge and destination boards change automatically at the stops. Selecti
 - At 3.36 km, Scenic view looks across the stairs and pedestrian subways on Vítkov. The paths follow mapped walking routes. Stair dimensions, grades and underpass clearances are approximate.
 - From 4.47 km, the live capsule fades as the camera rises past the National Memorial on Vítkov. At 4.88 km it faces Jan Žižka on horseback, then arcs around the terrace toward Karlín.
 - At 5.23 km, Scenic view looks from Karlínské náměstí past the twin spires of Saints Cyril and Methodius. The camera returns to the train on the approach to hlavní nádraží.
+- At 5.44 km, the view opens out across Vítkov to the Žižkov TV Tower.
 - At 6.42–6.47 km, Scenic view frames the State Opera and the departing train. The model uses the IPR building dimensions with simplified sculpture and architectural details based on [the front elevation](https://www.brouzdak.cz/pamatky/historicke-objekty/statni-opera-praha) and [a side view](https://www.sedesatka.cz/obrazek/5f2be2043d3ca/statni-opera-praha---zdroj-ctk%2C-kamaryt-michal_590x394.jpeg).
 - At 6.56–6.81 km, Scenic view sweeps across Wenceslas Square past the National Museum (Národní muzeum). Look for the fountain and the gilded dome at 6.65 km. The live train capsule returns as the camera rejoins the Vinohrady tunnel.
+- At 9.85 km, look beyond the river launches and the trusses for Petřín and Prague Castle. Try the same view at night for the floodlit skyline.
+- At 10.78 km, Scenic faces the glazed station hall at Praha-Smíchov. Aerial also shows the construction strip and parked freight wagons. The worksite is an illustrative scene inspired by [the station project](https://mapy.spravazeleznic.cz/letaky/S631700105_202509100859.pdf) and [the station architecture](https://www.archmap.cz/cs/objekt/78694). Parked stock and boat movements are illustrative.
 - At 12.03 km, turn the Aerial camera toward Dobříšská to see the [Zlíchov road tunnel](https://commons.wikimedia.org/wiki/Category:Zl%C3%ADchovsk%C3%BD_tunel). The model includes both ends, short recessed linings and the slip road above the south end. The underground roadway is omitted.
 
 - At 13.70 and 14.35 km, Scenic pulls out for broadside views of the lower and upper Hlubočepy viaducts.
+
+The chimney stacks, skylights, mouldings and courtyard gardens are procedural. Run `python3 courtyards.py` with NumPy, SciPy and Shapely 2.1 to regenerate the garden locations from the baked city mesh.
 
 ## Development
 
@@ -58,6 +63,7 @@ The binary data in public/ is ready to use. To repeat the optional conversion, r
 
 ## Credits
 
+- [Hradčany, Petřín and the Žižkov TV Tower](KARLIN.md#prague-skyline) from Streets of Prague.
 - [National Museum, National Memorial on Vítkov, Saints Cyril and Methodius in Karlín and the Žižkov pedestrian tunnel portal](KARLIN.md) from Streets of Prague. The church includes photographic reliefs by ŠJů, CC BY 4.0.
 
 - [Vyšehrad basilica](VYSEHRAD.md) from Streets of Prague, with photographs by Ludek. The model and atlas are CC BY-SA 4.0.

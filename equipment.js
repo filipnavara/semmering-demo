@@ -55,12 +55,17 @@ export function equipment({ prefix, pos, beam, mesh, onTrack, elevation }) {
     for (let d = from; d <= to; d += 40) {
       // End the outer wire runs where the yard narrows along the street.
       const active = tracks.filter(
-        (x) => x <= 0 || d < 319 || (d === 319 && x === 14),
+        (x) =>
+          x <= 0 ||
+          (d >= 4550 && d <= 4750 && x <= 9.4) ||
+          d < 319 ||
+          (d === 319 && x === 14),
       );
       portal(d, width, active);
       if (d + 40 > to) continue;
       for (const x of active) {
-        if (x > 0 && (d === 319 || (x === 19 && d === 279))) continue;
+        if (x > 0 && (d === 4750 || d === 319 || (x === 19 && d === 279)))
+          continue;
         const start = P(d, x, 6.12),
           end = P(d + 40, x, 6.12);
         const wire = (i, h = 6.12) => {
@@ -101,6 +106,26 @@ export function equipment({ prefix, pos, beam, mesh, onTrack, elevation }) {
     for (let i = 0; i < 4; i++)
       post(0.55 + i * 0.72, 0.87 + i * 0.72, 0.152, 0xad3930);
     const point = (y, back) => P(d - back, x, y);
+    for (const dx of [-0.168, 0.168])
+      beam(
+        P(d + 0.36, x + dx, 0.18),
+        P(d + 0.36, x + dx, 4.75),
+        0.038,
+        0.038,
+        iron,
+      );
+    for (let i = 0; i < 15; i++)
+      beam(
+        P(d + 0.36, x - 0.17, 0.3 + i * 0.3),
+        P(d + 0.36, x + 0.17, 0.3 + i * 0.3),
+        0.038,
+        0.038,
+        iron,
+      );
+    for (const y of [0.65, 3.25, 4.56])
+      beam(point(y, 0), point(y, -0.38), 0.09, 0.075, iron);
+    beam(point(0.15, -1.62), point(1.34, -1.62), 0.65, 0.52, 0xa7a699);
+    beam(point(1.34, -1.62), point(1.41, -1.62), 0.72, 0.59, iron);
     beam(point(3.32, 0), point(4.99, 0), 0.44, 0.44, 0x22282a);
     for (let i = 0; i < 4; i++) {
       const y = 4.72 - i * 0.38;

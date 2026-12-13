@@ -116,6 +116,19 @@ export function junctions(lines, beam, route) {
       .clone()
       .addScaledVector(normal, prev > 0 ? -1.72 : 1.72)
       .addScaledVector(up, 0.31);
+    for (const along of [-0.22, 0.22]) {
+      const rod = p
+        .clone()
+        .addScaledVector(main.dir, along)
+        .addScaledVector(up, 0.305);
+      beam(
+        rod.clone().addScaledVector(normal, prev > 0 ? 0.67 : -0.67),
+        box.clone().addScaledVector(main.dir, along),
+        0.077,
+        0.058,
+        0x777a76,
+      );
+    }
     beam(
       box.clone().addScaledVector(main.dir, -0.48),
       box.clone().addScaledVector(main.dir, 0.48),

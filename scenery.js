@@ -129,13 +129,18 @@ export function cityMaterial(facade, plaster) {
       float sky=clamp(reflect(normalize(local-cameraPosition),n).y*1.8+.28,0.,1.);
       diffuseColor.rgb+=pane*(vec3(.04,.081,.13)*sky+vec3(.24,.116,.032)*smoothstep(.95,.99,room));
       float sill=fract(vBay.y);
-      diffuseColor.rgb*=1.-.15*exp(-sill*22.);
+      // Render the horizontal mouldings and a deeper cornice under the eaves.
+      float moulding=exp(-abs(sill-.075)*75.)-.9*exp(-abs(sill-.123)*48.);
+      diffuseColor.rgb*=1.-.17*exp(-sill*22.)+.28*moulding;
+      diffuseColor.rgb*=mix(.48,1.,smoothstep(.0,.115,vBay.y));
       diffuseColor.rgb*=.79+.41*texture2D(stucco,vBay.xy*.64).r;
       diffuseColor.rgb*=mix(.67,1.,smoothstep(0.,.14,vBay.y));
     }else if(abs(n.y)>.15){
-      vec2 r=local.xz*vec2(5.,3.4);
+      vec2 slope=length(n.xz)>.01?normalize(n.xz)*sign(n.y):vec2(0.,1.);
+      vec2 r=vec2(dot(local.xz,vec2(slope.y,-slope.x))*4.8,dot(local.xz,slope)*3.2);
+      r.x+=.5*mod(floor(r.y),2.);
       float detail=1.-smoothstep(.2,1.3,length(fwidth(r)));
-      diffuseColor.rgb*=1.+detail*(.12*cos(r.x*6.283)-.26*step(.86,fract(r.y)));
+      diffuseColor.rgb*=1.+detail*(.15*cos(r.x*6.283)-.34*step(.84,fract(r.y))+.09*fract(r.y));
       diffuseColor.rgb*=.8+.35*texture2D(stucco,local.xz*.19).r;
     }`,
       );
@@ -255,6 +260,15 @@ export function shadeTerrain(land, trees, base, plaster, occlusion, extent) {
   land.onBeforeCompile = (shader) => {
     shader.uniforms.scatter = { value: scatter() };
     shader.uniforms.extent = { value: extent };
+    // Preserve the distant hillside under Petřín and Hradčany.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <fog_fragment>",
+      `
+      float hill=1.-smoothstep(450.,920.,distance(cameraPosition.xz,vec2(-3730.,-800.)));
+      float haze=vFogDepth*fogDensity*mix(1.,.56,hill);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,min(1.-.15*hill,1.-exp(-haze*haze)));
+    `,
+    );
     shader.uniforms.cityShadow = { value: occlusion };
     shader.uniforms.understory = { value: ao };
     shader.uniforms.grit = { value: plaster };
@@ -317,4 +331,91 @@ export function grasses(random) {
   g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
   g.computeVertexNormals();
   return g;
+}
+
+// Add small fittings only on broad pitched roof faces. One batch per
+// survey tile keeps distant blocks cheap to cull as sections stream in.
+const brick = new T.BoxGeometry();
+const clay = new T.MeshLambertMaterial();
+export function rooftops(scene, g, ground) {
+  const vertices = g.attributes.position,
+    indices = g.index;
+  const a = new T.Vector3(),
+    b = a.clone(),
+    c = a.clone(),
+    centre = a.clone(),
+    normal = a.clone();
+  const used = new Set(),
+    parts = [];
+  const dummy = new T.Object3D();
+  function piece(x, y, z, w, h, d, color) {
+    dummy.position.set(x, y, z);
+    dummy.scale.set(w, h, d);
+    dummy.updateMatrix();
+    parts.push([dummy.matrix.clone(), new T.Color(color)]);
+  }
+  for (let i = 0; i < (indices?.count ?? vertices.count); i += 3) {
+    const j = indices ? indices.getX(i) : i;
+    a.fromBufferAttribute(vertices, j);
+    b.fromBufferAttribute(vertices, j + 1);
+    c.fromBufferAttribute(vertices, j + 2);
+    centre
+      .copy(a)
+      .add(b)
+      .add(c)
+      .multiplyScalar(1 / 3);
+    normal.crossVectors(b.sub(a), c.sub(a));
+    const area = normal.length();
+    if (area < 62) continue;
+    normal.multiplyScalar(1 / area);
+    if (
+      Math.abs(normal.y) < 0.64 ||
+      Math.abs(normal.y) > 0.96 ||
+      centre.y < ground(centre) + 6
+    )
+      continue;
+    if (normal.y < 0) normal.negate();
+    const { x, y, z } = centre;
+    const key = Math.floor(x / 11) * 65536 + Math.floor(z / 11);
+    if (used.has(key)) continue;
+    used.add(key);
+    const angle = Math.atan2(normal.x, normal.z);
+    dummy.rotation.set(0, angle, 0);
+    if (key % 3 === 0) {
+      dummy.rotateX(Math.acos(normal.y));
+      piece(x, y + 0.075, z, 1.42, 0.14, 1.98, 0x514b44);
+      piece(x, y + 0.165, z, 1.22, 0.082, 1.75, 0x344c57);
+      piece(x, y + 0.225, z, 0.064, 0.06, 1.81, 0xa69b85);
+    } else {
+      const h = 1.36 + (key & 3) * 0.25;
+      piece(
+        x,
+        y + h / 2 - 0.57,
+        z,
+        1.18,
+        h + 1.14,
+        0.67,
+        key % 2 ? 0xc2a381 : 0xb26c51,
+      );
+      piece(x, y + h, z, 1.34, 0.19, 0.85, 0x756963);
+      for (const f of [-0.32, 0.32])
+        piece(
+          x + Math.cos(angle) * f,
+          y + h + 0.25,
+          z - Math.sin(angle) * f,
+          0.32,
+          0.35,
+          0.32,
+          0x6a4838,
+        );
+    }
+  }
+  if (!parts.length) return;
+  const batch = new T.InstancedMesh(brick, clay, parts.length);
+  parts.forEach(([matrix, color], i) => {
+    batch.setMatrixAt(i, matrix);
+    batch.setColorAt(i, color);
+  });
+  batch.castShadow = batch.receiveShadow = true;
+  scene.add(batch);
 }

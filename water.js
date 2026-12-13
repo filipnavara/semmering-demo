@@ -1,3 +1,4 @@
+import { coach } from "./railcar.js";
 import { night } from "./night.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -64,4 +65,97 @@ export function vltava(scene, grit) {
     surface.visible = d > 2840 && d < 4660;
     surface.material.uniforms.seconds.value = seconds;
   };
+}
+
+// Two excursion launches on separate lines through the outer bridge spans.
+// Chainage drives motion so pausing and scrubbing preserve the river scene.
+export function launches(scene, mesh) {
+  const fleet = [1, -1].map((f) => {
+    const { box, add, glass, finish } = coach(scene, mesh, 12);
+    const trim = f > 0 ? 0x18546c : 0xa73425,
+      ivory = 0xfff3d9;
+    const outline = new T.Shape();
+    outline.moveTo(-2.8, -13);
+    outline.lineTo(2.8, -13);
+    outline.lineTo(2.8, 8);
+    outline.quadraticCurveTo(2.6, 12, 0, 15);
+    outline.quadraticCurveTo(-2.6, 12, -2.8, 8);
+    outline.closePath();
+    for (const [y, depth, color] of [
+      [-0.35, 1.35, trim],
+      [1, 0.27, ivory],
+      [1.27, 0.09, 0xb19068],
+    ])
+      add(
+        new T.ExtrudeGeometry(outline, { depth, bevelEnabled: false }).rotateX(
+          Math.PI / 2,
+        ),
+        0,
+        y + depth,
+        0,
+        color,
+      );
+    box(0, 2.4, -1, 4.7, 2.1, 19, ivory);
+    box(0, 3.54, -1, 5.25, 0.23, 19.7, trim);
+    box(0, 4.48, 6, 3.6, 1.75, 3.8, ivory);
+    box(0, 4.73, 6, 3.65, 1, 3.85, glass);
+    box(0, 5.41, 6, 4, 0.16, 4.1, trim);
+    box(0, 4.97, -4, 4.8, 0.14, 10, ivory);
+    for (const s of [-1, 1]) {
+      for (let z = -9; z < 9; z += 1.55)
+        box(s * 2.36, 2.59, z, 0.06, 1.27, 1.39, glass);
+      for (let z = -12; z <= 8; z += 2) {
+        box(s * 2.65, 1.84, z, 0.06, 1, 0.06, ivory);
+        if (z >= -8 && z < 2) box(s * 2.2, 4.25, z, 0.08, 1.5, 0.08, trim);
+      }
+      box(s * 2.65, 2.34, -2, 0.07, 0.07, 20, ivory);
+      for (let z = -8; z < 3; z += 2)
+        box(s * 1.4, 3.91, z, 1.25, 0.55, 0.42, 0xba7550);
+      // Diverging foam behind the stern.
+      for (let i = 0; i < 28; i++) {
+        const w = 0.08 + 0.27 * Math.sin(i * 2.3) ** 2;
+        box(
+          s * (2.85 + i * 0.35),
+          0.06,
+          -12 - i * 0.94,
+          w,
+          0.045,
+          1.2 - i * 0.025,
+          0xd3ddd3,
+        );
+      }
+    }
+    box(0, 2.77, -12.7, 0.07, 2.9, 0.07, ivory);
+    box(0, 3.83, -13.6, 0.03, 0.6, 1.8, 0xffffff);
+    box(0, 3.23, -13.6, 0.03, 0.6, 1.8, 0xc0252c);
+    const flag = new T.Shape();
+    flag.moveTo(0, -0.6);
+    flag.lineTo(0.9, 0);
+    flag.lineTo(0, 0.6);
+    flag.closePath();
+    add(
+      new T.ExtrudeGeometry(flag, { depth: 0.05, bevelEnabled: false }).rotateY(
+        Math.PI / 2,
+      ),
+      -0.025,
+      3.53,
+      -12.7,
+      0x17427b,
+    );
+    const boat = finish();
+    boat.rotation.y = f > 0 ? 0 : Math.PI;
+    boat.scale.setScalar(f > 0 ? 1 : 0.72);
+    return boat;
+  });
+  return (d) =>
+    fleet.forEach((boat, i) => {
+      boat.visible = d > 2840 && d < 4660;
+      boat.userData.light.value = 1 - night.value;
+      const t = T.MathUtils.clamp(d - 3750, -520, 520);
+      boat.position.set(
+        i ? -3786 : -3659,
+        187.39,
+        i ? -742 - t * 0.18 : -804 + t * 0.16,
+      );
+    });
 }

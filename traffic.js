@@ -273,3 +273,19 @@ export function traffic(scene, mesh, lines, stops) {
     return passing;
   };
 }
+
+// Parked sets follow the same surveyed centrelines as moving traffic.
+export function sidings(scene, mesh, lines) {
+  for (const [id, nose, freight] of [
+    [154, 340, false],
+    [642, 336, true],
+  ]) {
+    const path = pathFor(lines, [id]);
+    for (const { car, base, offset } of locomotiveTrain(scene, mesh, freight)) {
+      const rear = path.at(nose - offset - base),
+        front = path.at(nose - offset + base);
+      car.position.copy(rear).lerp(front, 0.5).y += 0.46;
+      car.lookAt(car.position.clone().add(front.sub(rear)));
+    }
+  }
+}
