@@ -2,7 +2,16 @@ import * as T from "three";
 
 // Vertices are clipped against the city's terrain triangles at bake time.
 // Small layer offsets keep the grooves, steel rail heads and paint distinct.
-export function streets(buffer, mesh, grit, occlusion, base, extent) {
+export async function streets(
+  buffer,
+  start,
+  mesh,
+  grit,
+  occlusion,
+  base,
+  extent,
+  yieldTask,
+) {
   const data = new DataView(buffer);
   const colors = [
     0, 0xbeb9ad, 0x89857e, 0x68696a, 0x817c73, 0xeee9d9, 0x242527, 0xc0c3bf,
@@ -33,8 +42,12 @@ export function streets(buffer, mesh, grit, occlusion, base, extent) {
    `,
       );
   };
-  let start = 0;
+  let slice = performance.now();
   while (start < buffer.byteLength) {
+    if (performance.now() - slice > 8) {
+      await yieldTask();
+      slice = performance.now();
+    }
     const x = data.getFloat32(start, true),
       y = data.getFloat32(start + 4, true),
       count = data.getUint32(start + 8, true);

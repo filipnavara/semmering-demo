@@ -1,18 +1,29 @@
 // Bundle all local data as blob URLs so the ride also opens directly from disk.
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 const assets = {};
-for (const name of readdirSync("public")) {
+for (const name of readdirSync("dist")) {
+  if (!/\.(webp|glb|bin)$/.test(name)) continue;
   const type = name.endsWith(".webp")
     ? "image/webp"
     : "application/octet-stream";
-  assets[name] = [type, readFileSync("public/" + name).toString("base64")];
+  assets[name] = [type, readFileSync("dist/" + name).toString("base64")];
 }
-const boot = `window.embedded={}
-for(const [name,[type,b64]] of Object.entries(${JSON.stringify(assets)})){
-  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
-  window.embedded[name]=URL.createObjectURL(new Blob([bytes],{type}))
-}`;
+const boot = `window.embedded=(()=>{
+  const files=${JSON.stringify(assets)};
+  return name=>{
+    const [type,b64]=files[name];
+    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+    delete files[name];
+    return URL.createObjectURL(new Blob([bytes],{type}));
+  };
+})();`;
 const html = readFileSync("dist/index.html", "utf8")
+  .replace(
+    /src="[^"]*opening.jpg"/,
+    'src="data:image/jpeg;base64,' +
+      readFileSync("dist/opening.jpg").toString("base64") +
+      '"',
+  )
   .replace(
     /<script [^>]+src="([^"]+)"><\/script>/,
     (_, path) =>

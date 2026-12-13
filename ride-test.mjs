@@ -116,6 +116,7 @@ try {
     () => +document.getElementById("seek").value < 100,
   );
   assert.equal(await page.textContent("#play"), "Pause");
+  await page.waitForSelector("#detail", { state: "hidden" });
   assert.deepEqual(errors, []);
   console.log("Offline ride and replay passed");
 } finally {

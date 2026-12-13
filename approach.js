@@ -23,9 +23,6 @@ export function buildApproach({
     beam(P(d, x, y), P(d, X, Y), w, h, c);
   station.position.set(-2169.009, 209.9, -2617.414);
   station.rotation.y = (-114.8992 * Math.PI) / 180;
-  station.traverse((o) => {
-    if (o.isMesh) o.castShadow = o.receiveShadow = true;
-  });
   scene.add(station);
   const iron = 0x33474b,
     green = 0x396259,

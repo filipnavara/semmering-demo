@@ -1,3 +1,4 @@
+import { terrain } from "./terrain.js";
 import { placeMuseum, clearMuseum } from "./museum.js";
 import { placeMemorial, clearMemorial } from "./memorial.js";
 import { flightPlanner, spans, ridgeTour, museumTour } from "./scenic.js";
@@ -102,53 +103,69 @@ const sky = mesh(
   scene,
   false,
 );
-const asset = (name) => window.embedded?.[name] || "./" + name;
-async function data(key) {
-  const r = await fetch(asset(key + ".bin"));
-  return new Response(
-    r.body.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
+// The single-file build creates a blob only for the current request.
+async function asset(name, load) {
+  if (!window.embedded) return load("./" + name);
+  const url = window.embedded(name);
+  try {
+    return await load(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
+function data(key) {
+  return asset(key + ".bin", async (url) => {
+    const r = await fetch(url);
+    if (!r.ok) throw Error(key + " failed to load: " + r.status);
+    return new Response(
+      r.body.pipeThrough(new DecompressionStream("gzip")),
+    ).arrayBuffer();
+  });
+}
+const texture = (name) =>
+  asset(name + ".webp", (url) => new T.TextureLoader().loadAsync(url));
+const model = (name) =>
+  asset(name + ".glb", (url) => new GLTFLoader().loadAsync(url));
+const yieldTask = () =>
+  globalThis.scheduler?.yield?.() ??
+  new Promise((resolve) => setTimeout(resolve, 0));
+const initial = [
+  data("ride-world"),
+  data("ride-heights"),
+  data("ride-opening"),
+  data("grove"),
+  texture("overview"),
+  model("semmering-viaduct"),
+  ...["facades", "street-trees", "bark", "street-plaster"].map(texture),
+  model("figures"),
+  texture("occlusion"),
+];
+let completed = 0;
 const [
   world,
   height,
-  city,
+  opening,
   grove,
-  roads,
   map,
   bridge,
   facade,
   leaves,
   bark,
   plaster,
-  fantova,
-  basilica,
-  church,
-  memorial,
-  museum,
-  pedestrianPortal,
   figures,
   occlusion,
-] = await Promise.all([
-  data("world"),
-  data("land"),
-  data("city"),
-  data("grove"),
-  data("streets"),
-  new T.TextureLoader().loadAsync(asset("map.webp")),
-  new GLTFLoader().loadAsync(asset("semmering-viaduct.glb")),
-  ...["facades", "street-trees", "bark", "street-plaster"].map((name) =>
-    new T.TextureLoader().loadAsync(asset(name + ".webp")),
-  ),
-  new GLTFLoader().loadAsync(asset("fantova.glb")),
-  new GLTFLoader().loadAsync(asset("vysehrad.glb")),
-  new GLTFLoader().loadAsync(asset("karlin-church.glb")),
-  new GLTFLoader().loadAsync(asset("vitkov.glb")),
-  new GLTFLoader().loadAsync(asset("national-museum.glb")),
-  new GLTFLoader().loadAsync(asset("zizkov-portal.glb")),
-  new GLTFLoader().loadAsync(asset("figures.glb")),
-  new T.TextureLoader().loadAsync(asset("occlusion.webp")),
-]);
+] = await Promise.all(
+  initial.map(async (task) => {
+    const result = await task;
+    $("progressLoad").value = ++completed / initial.length;
+    return result;
+  }),
+).catch((error) => {
+  $("load").textContent = "Couldn’t load the railway. Reload to try again.";
+  throw error;
+});
+$("loadingStage").textContent = "Building the railway…";
+await yieldTask();
 const {
   prefix,
   w,
@@ -156,7 +173,7 @@ const {
   base,
   trees,
   rails,
-  chunks,
+  sections,
   route,
   north,
   vitkov,
@@ -197,50 +214,26 @@ stone.traverse((o) => {
   o.castShadow = o.receiveShadow = true;
 });
 scene.add(stone);
-basilica.scene.position.set(-3440.04, 227, -532.125);
-basilica.scene.rotation.y = Math.atan2(-0.9, 15.69);
-scene.add(basilica.scene);
-church.scene.position.set(-1265.51, 186.6, -3554.42);
-church.scene.rotation.y = T.MathUtils.degToRad(-161.1);
-pedestrianPortal.scene.position.set(-873.2, 186.41, -3423.9);
-pedestrianPortal.scene.rotation.y = Math.atan2(33.215, 94.32);
-for (const model of [church.scene, pedestrianPortal.scene]) {
-  model.traverse((o) => {
+const station = new T.Group();
+async function addLandmark(name, x, y, z, angle) {
+  const { scene: building } = await model(name);
+  building.position.set(x, y, z);
+  building.rotation.y = angle;
+  building.traverse((o) => {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;
   });
-  scene.add(model);
+  scene.add(building);
 }
-placeMemorial(memorial.scene, scene);
-placeMuseum(museum.scene, scene);
 map.flipY = false;
 map.colorSpace = T.SRGBColorSpace;
 map.anisotropy = 8;
 const heights = new Uint16Array(height),
   step = 250 / 62;
-const planner = flightPlanner(heights, w, step, base);
+for (let i = w + 1; i < heights.length; i++)
+  heights[i] += heights[i - 1] + heights[i - w] - heights[i - w - 1];
+let planner = flightPlanner(heights, w, step, base);
 const land = new T.MeshLambertMaterial({ map, side: T.DoubleSide });
-for (let j = 0; j < h - 1; j += 124)
-  for (let i = 0; i < w - 1; i += 124) {
-    const a = Math.min(w - 1 - i, 124),
-      b = Math.min(h - 1 - j, 124);
-    const g = new T.PlaneGeometry(a * step, b * step, a, b);
-    for (let y = 0; y <= b; y++)
-      for (let x = 0; x <= a; x++) {
-        const u = x + i,
-          v = y + j,
-          n = y * (a + 1) + x;
-        g.attributes.position.setXYZ(
-          n,
-          base[0] + u * step,
-          heights[u + w * v] / 100,
-          -base[1] - v * step,
-        );
-        g.attributes.uv.setXY(n, u / (w - 1), v / (h - 1));
-      }
-    g.setIndex(Array.from(g.index.array).reverse());
-    g.computeVertexNormals();
-    mesh(g, land, scene, false);
-  }
+terrain(heights, w, h, base, step, (g) => mesh(g, land, scene, false));
 // Keep the ground above both tunnel systems intact.
 for (const roof of [cover, vitkov]) {
   const cols = roof[0].length;
@@ -256,7 +249,7 @@ for (const roof of [cover, vitkov]) {
       );
     }),
   );
-  g.setIndex(Array.from(g.index.array).reverse());
+  g.index.array.reverse();
   g.computeVertexNormals();
   mesh(g, land, scene, false);
 }
@@ -265,36 +258,63 @@ for (const tex of [facade, bark, leaves]) tex.colorSpace = T.SRGBColorSpace;
 plaster.wrapS = plaster.wrapT = T.RepeatWrapping;
 const water = vltava(scene, plaster);
 const buildings = cityMaterial(facade, plaster);
-let offset = 0;
-for (const [x, y, n] of chunks) {
-  const p = new Int16Array(city.slice(offset, offset + n * 18)),
-    c = new Uint8Array(city, offset + n * 18, n * 3);
-  offset += 21 * n;
-  const xyz = new Float32Array(9 * n),
-    rgb = new Float32Array(9 * n),
-    col = new T.Color();
-  for (let i = 0; i < n * 3; i++) {
-    const a = i * 3;
-    xyz[a] = x + p[a] / 100;
-    xyz[a + 1] = 180 + p[a + 1] / 100;
-    xyz[a + 2] = -y - p[a + 2] / 100;
-    if (i % 3 === 0)
-      col.setRGB(c[i] / 255, c[i + 1] / 255, c[i + 2] / 255, T.SRGBColorSpace);
-    col.toArray(rgb, a);
+occlusion.flipY = false;
+const extent = new T.Vector2((w - 1) * step, (h - 1) * step);
+async function addSection(id, city) {
+  let offset = 0,
+    start = performance.now();
+  for (const [x, y, n] of sections[id]) {
+    if (performance.now() - start > 8) {
+      await yieldTask();
+      start = performance.now();
+    }
+    const p = new Int16Array(city.slice(offset, offset + n * 18)),
+      c = new Uint8Array(city, offset + n * 18, n * 3);
+    offset += 21 * n;
+    const xyz = new Float32Array(9 * n),
+      rgb = new Float32Array(9 * n),
+      col = new T.Color();
+    for (let i = 0; i < n * 3; i++) {
+      const a = i * 3;
+      xyz[a] = x + p[a] / 100;
+      xyz[a + 1] = 180 + p[a + 1] / 100;
+      xyz[a + 2] = -y - p[a + 2] / 100;
+      if (i % 3 === 0)
+        col.setRGB(
+          c[i] / 255,
+          c[i + 1] / 255,
+          c[i + 2] / 255,
+          T.SRGBColorSpace,
+        );
+      col.toArray(rgb, a);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(xyz, 3));
+    g.setAttribute("color", new T.BufferAttribute(rgb, 3));
+    g.setAttribute(
+      "bay",
+      new T.BufferAttribute(facadeCoordinates(xyz, elevation), 3),
+    );
+    planner.buildings(xyz);
+    omitOperaShell(g);
+    clearMemorial(g);
+    clearMuseum(g);
+    mesh(g, buildings);
   }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.BufferAttribute(xyz, 3));
-  g.setAttribute("color", new T.BufferAttribute(rgb, 3));
-  g.setAttribute(
-    "bay",
-    new T.BufferAttribute(facadeCoordinates(xyz, elevation), 3),
+  await streets(
+    city,
+    offset,
+    mesh,
+    plaster,
+    occlusion,
+    base,
+    extent,
+    yieldTask,
   );
-  planner.buildings(xyz);
-  omitOperaShell(g);
-  clearMemorial(g);
-  clearMuseum(g);
-  mesh(g, buildings);
 }
+await addSection("opening", opening);
+$("loadingStage").textContent = "Preparing the train…";
+await yieldTask();
 stateOpera(scene);
 let seed = 881;
 function rand() {
@@ -379,9 +399,7 @@ for (let i = trees.length - 1; i >= 0; i--) {
   )
     trees.splice(i, 1);
 }
-occlusion.flipY = false;
-const extent = new T.Vector2((w - 1) * step, (h - 1) * step);
-streets(roads, mesh, plaster, occlusion, base, extent);
+
 shadeTerrain(land, trees, base, plaster, occlusion, extent);
 const palette = [
   0x67733c, 0x7d8848, 0x526540, 0x88924e, 0x485635, 0x788345, 0x969650,
@@ -420,11 +438,12 @@ function beam(a, b, width, height, color, kind = "box") {
 function strip(s, t, x, y, width, height, color) {
   beam(pos(s, x, y), pos(t, x, y), width, height, color);
 }
+await yieldTask();
 const trackLines = rails.map((line) => line.map((p) => new V(...p)));
 const { headlight } = buildApproach({
   lamps,
   scene,
-  station: fantova.scene,
+  station,
   street,
   rails: trackLines,
   prefix,
@@ -601,6 +620,7 @@ for (const [x, y, z] of verge) {
       q,
     );
 }
+await yieldTask();
 const kits = {
   grass: [
     grasses(rand),
@@ -805,7 +825,7 @@ canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
 canvas.ondblclick = resetLook;
 canvas.onwheel = (e) =>
   (zoom = T.MathUtils.clamp(zoom * Math.exp(e.deltaY * 0.001), 0.5, 2.3));
-const flight = planner.plan(pos, smichov, end);
+let flight = planner.plan(pos, smichov, end);
 const lowBridges = [
   [5380, 5510],
   [5960, 6060],
@@ -1102,7 +1122,114 @@ function tick(now) {
   frame(preview ? 2918 : local);
   requestAnimationFrame(tick);
 }
+// Fetch two items at a time. Re-evaluate the priority after each item so
+// scrubbing or jumping to a station also moves the download window.
+async function streamScenery() {
+  const pending = Object.keys(sections)
+    .filter((id) => id !== "opening")
+    .map((id) => ({
+      at: +id * 2000 + 1000,
+      load: async () => {
+        await addSection(id, await data("ride-" + id));
+        flight = planner.plan(pos, smichov, end);
+      },
+    }));
+  pending.push(
+    {
+      at: 3800,
+      load: () =>
+        addLandmark(
+          "zizkov-portal",
+          -873.2,
+          186.41,
+          -3423.9,
+          Math.atan2(33.215, 94.32),
+        ),
+    },
+    {
+      at: 4800,
+      load: async () => placeMemorial((await model("vitkov")).scene, scene),
+    },
+    {
+      at: 5200,
+      load: () =>
+        addLandmark(
+          "karlin-church",
+          -1265.51,
+          186.6,
+          -3554.42,
+          T.MathUtils.degToRad(-161.1),
+        ),
+    },
+    {
+      at: central,
+      load: async () => {
+        const hall = (await model("fantova")).scene;
+        hall.traverse((o) => {
+          if (o.isMesh) o.castShadow = o.receiveShadow = true;
+        });
+        station.add(hall);
+      },
+    },
+    {
+      at: central + 520,
+      load: async () =>
+        placeMuseum((await model("national-museum")).scene, scene),
+    },
+    {
+      at: 9200,
+      load: () =>
+        addLandmark(
+          "vysehrad",
+          -3440.04,
+          227,
+          -532.125,
+          Math.atan2(-0.9, 15.69),
+        ),
+    },
+    {
+      at: null,
+      load: async () => {
+        const detail = await texture("map");
+        detail.flipY = false;
+        detail.colorSpace = T.SRGBColorSpace;
+        detail.anisotropy = 8;
+        land.map = detail;
+        map.dispose();
+      },
+    },
+  );
+  let failed = false;
+  const total = pending.length;
+  let done = 0;
+  async function worker() {
+    while (pending.length) {
+      const priority = (item) =>
+        item.at === null ? 1100 : Math.abs(item.at - distance);
+      pending.sort((a, b) => priority(a) - priority(b));
+      const item = pending.shift();
+      try {
+        await item.load();
+        lastFrame = null;
+      } catch (error) {
+        console.error(error);
+        failed = true;
+      }
+      $("detail").textContent = `Loading scenery · ${++done}/${total}`;
+      await yieldTask();
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  planner = null;
+  $("detail").textContent = failed
+    ? "Some scenery failed to load. Reload to retry."
+    : "";
+  $("detail").hidden = !failed;
+}
 $("load").hidden = true;
+$("poster").remove();
 document.querySelector("footer").hidden = false;
 ui();
 requestAnimationFrame(tick);
+
+requestAnimationFrame(() => requestAnimationFrame(streamScenery));

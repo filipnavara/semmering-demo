@@ -8,6 +8,8 @@ The exterior cameras follow the train with shallow depth of field. Switch to Cab
 
 Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, route and scenery and works from disk. Press **Start ride** to leave Praha-Vysočany. The default 3× ride takes about seven minutes on a machine capable of rendering in real time.
 
+You can start as soon as the controls appear. The viaduct preview and Vysočany load first. Roads, buildings, landmarks and the sharper terrain texture fill in while you ride. If you skip ahead, the loader prioritizes the new location.
+
 - Space toggles playback. The speed button cycles through 1×, 2×, 3× and 6×.
 - C cycles through Chase, Cab, Aerial and Scenic. Drag to turn, scroll to zoom, double-click to reset the view.
 - Scrub the route, use the arrows to move 100 m, or click a station. Through rides pause briefly at Praha hlavní nádraží, Praha-Smíchov and Praha-Žvahov. Aerial and Scenic fly over both tunnels with a live magnified cutaway of the train. Chase temporarily switches to Cab. Press C in a tunnel to cycle through Cab, Aerial and Scenic.
@@ -29,6 +31,8 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 ## Development
 
 Use Node.js 22.12+ and npm. Run `npm ci`, then `npm run dev`. Use `npm run build` for a web build in dist/ or `npm run standalone` to recreate Semmering.html. The single-file build embeds the same data as the web build. Serve the web build with the .bin files intact, without treating them as HTTP gzip-encoded responses.
+
+`npm run dev` and `npm run build` run `pack.mjs` to group the baked survey tiles into the opening view and 2 km sections. Restart the dev server after changing the baked files. To test slow downloads, serve the build with `npx vite preview` and run `node stream-test.mjs` in another terminal. It holds back two downloads, starts playback and jumps to the museum before releasing them.
 
 Pushes to `main` run the geometry checks and deploy the web build through GitHub Actions. Run `npm run standalone` before committing a changed offline copy.
 

@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
+    <img id="poster" src="./opening.jpg" alt="" fetchpriority="high" />
     <canvas id="view"></canvas>
     <header>
       <div class="brand"><b>S65</b> PRAGUE &nbsp; / &nbsp; CZECHIA</div>
@@ -32,7 +33,16 @@
       ></button
       ><button id="full" title="Fullscreen" aria-label="Fullscreen"></button>
     </nav>
-    <div id="load">Building the railway…</div>
+    <div id="load" role="status">
+      <span id="loadingStage">Loading the railway…</span
+      ><progress
+        id="progressLoad"
+        aria-labelledby="loadingStage"
+        value="0"
+        max="1"
+      ></progress>
+    </div>
+    <div id="detail" role="status">Loading scenery…</div>
     <footer hidden>
       <div id="caption"><span id="place"></span><span id="stats"></span></div>
       <div id="panel">

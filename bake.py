@@ -545,6 +545,7 @@ for name, data in [
 shade = shade.filter(ImageFilter.GaussianBlur(radius=1.6))
 shade.resize((8192, 7495)).save("public/occlusion.webp", quality=82)
 img.resize((8192, 7495)).save("public/map.webp", quality=90)
+img.resize((2048, 1874)).save("public/overview.webp", quality=85)
 p = np.random.rand(round(685000 * W * H / (31 * 31)), 2) * [W * 250, H * 250]
 a = np.array(img)[p[:, 1].astype(int), p[:, 0].astype(int)].astype(float)
 p = p[(a[:, 1] - a[:, 0] > 16) & (a[:, 1] < 164) & (a[:, 2] < a[:, 1])] + base

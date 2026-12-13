@@ -3,7 +3,7 @@ import * as T from "three";
 // A temporary height field for planning clear sightlines. Use the same grid
 // as the terrain so the flight can be calculated once, independent of FPS.
 export function flightPlanner(heights, w, step, base) {
-  let roof = heights.slice();
+  const roof = heights.slice();
   const col = (x) => Math.round((x - base[0]) / step),
     row = (z) => Math.round((-z - base[1]) / step);
   function mark(x, z, X, Z, h) {
@@ -55,7 +55,6 @@ export function flightPlanner(heights, w, step, base) {
         sum += (angles[i + j] ?? a) * (6 - Math.abs(j));
       return sum / 36 + 0.035;
     });
-    roof = null;
     return (s, aspect) => {
       const u = (s + smichov) / stride,
         i = Math.floor(u);
