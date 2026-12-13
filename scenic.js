@@ -104,3 +104,56 @@ export function spans(s, pos, aspect, eye, target) {
     target.lerp(focus, weight);
   }
 }
+
+// One continuous flight past the western terrace, across the ridge and
+// around the church. Keyframes are in metres from Praha-Vysočany.
+const tour = [
+  [4470, -855, 300, -3160, -755, 235, -3300],
+  [4620, -1010, 317, -3130, -970, 245, -3220],
+  [4780, -1208, 315, -3115, -1120, 271, -3208],
+  [4880, -1248, 291, -3170, -1160, 275, -3203],
+  [4980, -1254, 305, -3254, -1166, 270, -3205],
+  [5110, -1357, 339, -3470, -1232, 239, -3390],
+  [5220, -1370, 294, -3635, -1250, 214, -3525],
+  [5310, -1307, 282, -3670, -1250, 212, -3521],
+  [5440, -1370, 330, -3560, -1540, 212, -3250],
+  [5590, -1710, 339, -3330, -1800, 212, -3070],
+  [5710, -1930, 304, -3095, -1870, 210, -2950],
+  [5860, -2040, 248, -2860, -1998, 212, -2860],
+];
+function sample(d, offset) {
+  const start = tour.findIndex((k) => k[0] >= d);
+  const i = Math.max(0, start - 1);
+  const a = tour[i],
+    b = tour[i + 1],
+    before = tour[Math.max(i - 1, 0)],
+    after = tour[Math.min(i + 2, tour.length - 1)];
+  const length = b[0] - a[0],
+    t = (d - a[0]) / length;
+  const v = new T.Vector3();
+  for (let j = offset; j < offset + 3; j++) {
+    const m = (length * (b[j] - before[j])) / (b[0] - before[0]);
+    const n = (length * (after[j] - a[j])) / (after[0] - a[0]);
+    v.setComponent(
+      j - offset,
+      a[j] +
+        t *
+          (m +
+            t *
+              (3 * (b[j] - a[j]) -
+                2 * m -
+                n +
+                t * (2 * (a[j] - b[j]) + m + n))),
+    );
+  }
+  return v;
+}
+export function ridgeTour(d, eye, target) {
+  if (d <= 4470 || d >= 5860) return 0;
+  const mix =
+    T.MathUtils.smoothstep(d, 4470, 4620) *
+    (1 - T.MathUtils.smoothstep(d, 5710, 5860));
+  eye.lerp(sample(d, 1), mix);
+  target.lerp(sample(d, 4), mix);
+  return mix;
+}

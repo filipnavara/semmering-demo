@@ -1,4 +1,5 @@
-import { flightPlanner, spans } from "./scenic.js";
+import { placeMemorial, clearMemorial } from "./memorial.js";
+import { flightPlanner, spans, ridgeTour } from "./scenic.js";
 import { hillside } from "./hillside.js";
 import { northApproach } from "./north.js";
 import { night, nightLighting } from "./night.js";
@@ -122,6 +123,7 @@ const [
   fantova,
   basilica,
   church,
+  memorial,
   pedestrianPortal,
   figures,
   occlusion,
@@ -139,6 +141,7 @@ const [
   new GLTFLoader().loadAsync(asset("fantova.glb")),
   new GLTFLoader().loadAsync(asset("vysehrad.glb")),
   new GLTFLoader().loadAsync(asset("karlin-church.glb")),
+  new GLTFLoader().loadAsync(asset("vitkov.glb")),
   new GLTFLoader().loadAsync(asset("zizkov-portal.glb")),
   new GLTFLoader().loadAsync(asset("figures.glb")),
   new T.TextureLoader().loadAsync(asset("occlusion.webp")),
@@ -204,6 +207,7 @@ for (const model of [church.scene, pedestrianPortal.scene]) {
   });
   scene.add(model);
 }
+placeMemorial(memorial.scene, scene);
 map.flipY = false;
 map.colorSpace = T.SRGBColorSpace;
 map.anisotropy = 8;
@@ -283,6 +287,7 @@ for (const [x, y, n] of chunks) {
   );
   planner.buildings(xyz);
   omitOperaShell(g);
+  clearMemorial(g);
   mesh(g, buildings);
 }
 stateOpera(scene);
@@ -925,20 +930,11 @@ function frame(s) {
     );
     target.lerp(new V(-2340, 220, -2327), 0.68 * operaView);
   }
-  // Look back from Karlínské náměstí towards the western portal.
-  const karlinView =
-    scenic && !inBore && northDistance >= 5182
-      ? 1 - T.MathUtils.smoothstep(northDistance, 5280, 5440)
-      : 0;
-  if (karlinView) {
-    eye.lerp(new V(-1180, 279, -3660), karlinView);
-    eye.y += 180 * karlinView * (1 - karlinView);
-    target.lerp(new V(-1270, 211, -3510), karlinView * karlinView);
-  }
   if (scenic && inBore) {
     eye = pos(s - 28, -118, 151);
     target = pos(s - 7, 0, 30);
   }
+  const touring = scenic ? ridgeTour(northDistance, eye, target) : 0;
   const cab = !preview && (mode === 1 || inside);
   const delta = cab ? target.clone().sub(eye) : eye.clone().sub(target);
   const sph = new T.Spherical().setFromVector3(delta);
@@ -956,29 +952,29 @@ function frame(s) {
   sun.target.position.copy(at(s)).lerp(target, operaView);
   sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
   water(d, performance.now() / 1000);
+  // The cutaway fades as the camera leaves the train for the memorial.
+  const capsule = scenic && inBore ? 1 - touring : 0;
+  const subject = cab
+    ? target
+    : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4).lerp(
+        target,
+        scenic && inBore ? 1 : touring,
+      );
+  const aperture = cab
+    ? 0
+    : operaView
+      ? 0.0055 - 0.0049 * operaView
+      : preview
+        ? 0.008
+        : mode === 2
+          ? 0.009
+          : T.MathUtils.lerp(0.0055, 0.002, scenic && inBore ? 1 : touring);
   photograph(
     scene,
-    cab
-      ? target
-      : scenic && inBore
-        ? target
-        : pos(s - (mode === 0 && !preview ? 10 : 7), 0, 2.4).lerp(
-            new V(-1255, 210, -3524),
-            karlinView,
-          ),
-    cab
-      ? 0
-      : scenic && inBore
-        ? 0.002
-        : operaView
-          ? 0.0055 - 0.0049 * operaView
-          : preview
-            ? 0.008
-            : mode === 2
-              ? 0.009
-              : 0.0055,
-    scenic && inBore
-      ? { center: pos(s - 7, -0.85, 2.1), side: side(s - 7) }
+    subject,
+    aperture,
+    capsule > 0
+      ? { center: pos(s - 7, -0.85, 2.1), side: side(s - 7), opacity: capsule }
       : null,
   );
 }

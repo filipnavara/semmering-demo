@@ -18,7 +18,8 @@ Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, r
 
 - At Vysočany, switch to Aerial to see the two island platforms and their [canopies](https://g.denik.cz/63/18/praha-vysocany-stanice-vlak-sprava-zeleznic-20230522.jpg). The train passes under Pod Plynojemem at 2.78 km and enters the Vítkov tunnel at 3.79 km. Select **Praha hl. n.** at 6.12 km to start from the original departure point.
 - At 3.36 km, Scenic view looks across the stairs and pedestrian subways on Vítkov. The paths follow mapped walking routes. Stair dimensions, grades and underpass clearances are approximate.
-- At 5.20 km, Scenic view looks from Karlínské náměstí past the twin spires of Saints Cyril and Methodius. The camera returns to the train on the approach to hlavní nádraží.
+- From 4.47 km, the live capsule fades as the camera rises past the National Memorial on Vítkov. At 4.88 km it faces Jan Žižka on horseback, then arcs around the terrace toward Karlín.
+- At 5.23 km, Scenic view looks from Karlínské náměstí past the twin spires of Saints Cyril and Methodius. The camera returns to the train on the approach to hlavní nádraží.
 - At 6.42–6.47 km, Scenic view frames the State Opera and the departing train. The model uses the IPR building dimensions with simplified sculpture and architectural details based on [the front elevation](https://www.brouzdak.cz/pamatky/historicke-objekty/statni-opera-praha) and [a side view](https://www.sedesatka.cz/obrazek/5f2be2043d3ca/statni-opera-praha---zdroj-ctk%2C-kamaryt-michal_590x394.jpeg).
 - At 12.03 km, turn the Aerial camera toward Dobříšská to see the [Zlíchov road tunnel](https://commons.wikimedia.org/wiki/Category:Zl%C3%ADchovsk%C3%BD_tunel). The model includes both ends, short recessed linings and the slip road above the south end. The underground roadway is omitted.
 
@@ -40,7 +41,7 @@ The binary data in public/ is ready to use. To repeat the optional conversion, r
 
 ## Credits
 
-- [Saints Cyril and Methodius in Karlín and the Žižkov pedestrian tunnel portal](KARLIN.md) from Streets of Prague. The church includes photographic reliefs by ŠJů, CC BY 4.0.
+- [National Memorial on Vítkov, Saints Cyril and Methodius in Karlín and the Žižkov pedestrian tunnel portal](KARLIN.md) from Streets of Prague. The church includes photographic reliefs by ŠJů, CC BY 4.0.
 
 - [Vyšehrad basilica](VYSEHRAD.md) from Streets of Prague, with photographs by Ludek. The model and atlas are CC BY-SA 4.0.
 

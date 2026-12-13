@@ -13,6 +13,7 @@ export function miniature(renderer, camera) {
   const slice = cutaway(renderer);
   const uniforms = {
     tunnel: { value: slice.texture },
+    opacityScale: { value: 0 },
     windowSize: { value: new T.Vector2() },
     photo: { value: frame.texture },
     depth: { value: frame.depthTexture },
@@ -31,6 +32,7 @@ export function miniature(renderer, camera) {
       fragmentShader: `
  uniform sampler2D photo,depth,tunnel;
  uniform vec2 windowSize;
+ uniform float opacityScale;
  uniform vec2 planes,pixel;
  uniform float focus,aperture;
  varying vec2 vUv;
@@ -55,6 +57,7 @@ export function miniature(renderer, camera) {
  c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,.92);
  c=pow(max(c,vec3(0.)),vec3(1.055))*vec3(1.04,1.,.945)+vec3(.005,.004,.003);
  if(windowSize.x>0.){
+   vec3 exterior=c;
    vec2 local=(vUv-.5)/windowSize;
    vec2 p=local*vec2(5.,1.);
    float d=length(vec2(max(0.,abs(p.x)-2.),p.y));
@@ -65,6 +68,7 @@ export function miniature(renderer, camera) {
      inside=mix(inside,vec3(.76,.67,.5),.7*smoothstep(.48-edge,.48,d));
      c=mix(c,inside,1.-smoothstep(.48,.5,d));
    }else c*=.64+.36*smoothstep(.50,.59,d);
+   c=mix(exterior,c,opacityScale);
  }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
@@ -84,6 +88,7 @@ export function miniature(renderer, camera) {
     renderer.render(scene, camera);
     const width = section ? Math.min(0.83, (0.82 * size.y) / size.x) : 0;
     uniforms.windowSize.value.set(width, (width * size.x) / size.y / 5);
+    uniforms.opacityScale.value = section?.opacity ?? 0;
     if (section) slice.draw(scene, section);
     renderer.setRenderTarget(null);
     quad.render(renderer);

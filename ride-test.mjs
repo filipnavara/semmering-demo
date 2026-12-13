@@ -58,7 +58,7 @@ try {
   await page.keyboard.press("c");
   assert.equal(await page.textContent("#camera"), "Cab");
   await page.keyboard.press("c");
-  for (const d of [13698, 14352]) {
+  for (const d of [4880, 4950, 5180, 5184, 5230, 5710, 13698, 14352]) {
     await seek(d);
     assert.equal(await page.textContent("#camera"), "Scenic");
   }
