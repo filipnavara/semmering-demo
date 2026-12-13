@@ -39,16 +39,36 @@ function beam(a, b, width, height) {
   obj.lookAt(b);
   obj.updateMatrixWorld();
 }
+import { tramBridges } from "./tram.js";
+// Include structural members, skipping small fittings above the deck.
+tramBridges(
+  (a, b, width, height) => {
+    if (width > 1) beam(a, b, width, height);
+  },
+  mesh,
+  () => 180,
+);
+const tramStructures = structures.length;
 upperViaduct(pos, mesh);
+const roadStart = structures.length;
 roadBridges(beam, mesh);
+const flyover = structures
+  .slice(roadStart)
+  .filter(
+    (obj) =>
+      new T.Box3()
+        .setFromObject(obj)
+        .distanceToPoint(new V(-2060, 199, -2895)) < 65,
+  );
 zlichov(beam, mesh);
 const railLines = w.rails.map((l) => l.map((p) => new V(...p)));
 const ray = new T.Raycaster();
 function check(name, center, radius, tracks) {
-  const nearby = structures.filter(
+  const candidates = structures.filter(
     (obj) =>
       new T.Box3().setFromObject(obj).distanceToPoint(center) < radius + 50,
   );
+  const bounds = candidates.map((obj) => new T.Box3().setFromObject(obj));
   let min = Infinity,
     covered = 0;
   const lanes = new Set();
@@ -57,6 +77,17 @@ function check(name, center, radius, tracks) {
       const a = line[i - 1],
         b = line[i];
       if (a.distanceTo(center) > radius) continue;
+      // Only test objects whose plan bounds reach this track segment.
+      const nearby = candidates.filter((_, j) => {
+        const { min, max } = bounds[j];
+        return (
+          min.x <= Math.max(a.x, b.x) + 3 &&
+          max.x >= Math.min(a.x, b.x) - 3 &&
+          min.z <= Math.max(a.z, b.z) + 3 &&
+          max.z >= Math.min(a.z, b.z) - 3
+        );
+      });
+      if (!nearby.length) continue;
       const side = b.clone().sub(a).cross(up).normalize();
       const steps = Math.ceil(a.distanceTo(b) / 0.25);
       for (let k = 0; k < steps; k++) {
@@ -94,6 +125,12 @@ function check(name, center, radius, tracks) {
   assert(lanes.size === 5 && min > 5.5);
 }
 check("Pod Plynojemem", new V(705, 217, -4102), 220, railLines);
+check("Wilsonova", new V(-2005, 195, -3095), 230, railLines);
+ray.set(new V(...w.north[1400]), up);
+assert(
+  ray.intersectObjects(structures.slice(0, tramStructures), false).length,
+  "Missing Libeň tram bridge",
+);
 check("Upper viaduct", new V(-5369, 219, 2045), 13, railLines);
 check("Radlická", at(7854), 19, [route]);
 check("Footbridge", at(7885), 10, [route]);
@@ -201,3 +238,39 @@ for (const id of [361, 362, 363]) {
   assert(count > 8);
 }
 console.log("Nusle tramway and three railway decks passed");
+
+// Follow both tram curves across Wilsonova and its two flanking ramps.
+for (const controls of [
+  [
+    [-2091.43, 2891.67],
+    [-2069, 2886.7],
+    [-2048, 2890.6],
+    [-2029.06, 2908.03],
+  ],
+  [
+    [-2088.35, 2894.53],
+    [-2067, 2891.17],
+    [-2050, 2892.7],
+    [-2029.07, 2912.19],
+  ],
+]) {
+  const curve = new T.CubicBezierCurve3(
+    ...controls.map(([x, y]) => new V(x, 0, -y)),
+  );
+  let min = Infinity,
+    covered = 0;
+  for (const p of curve.getSpacedPoints(140)) {
+    const col = Math.round(((p.x - w.base[0]) * 62) / 250),
+      row = Math.round(((-p.z - w.base[1]) * 62) / 250);
+    p.y = ground.readUInt16LE(2 * (col + row * w.w)) / 100 + 0.1;
+    assert(p.y < 200, "Tram rises onto Wilsonova");
+    ray.set(p, up);
+    const roof = ray.intersectObjects(flyover, false)[0];
+    if (roof) {
+      covered++;
+      min = Math.min(min, roof.distance);
+    }
+  }
+  console.log("Wilsonova tram clearance", min.toFixed(2), covered);
+  assert(min > 5 && covered > 65);
+}

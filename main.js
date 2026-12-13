@@ -20,7 +20,7 @@ import { night, nightLighting } from "./night.js";
 import { zlichov } from "./zlichov.js";
 import { omitOperaShell, stateOpera } from "./opera.js";
 import { miniature } from "./miniature.js";
-import { barrandov, tramClearance } from "./tram.js";
+import { tramBridges, tramClearance } from "./tram.js";
 import { upperViaduct, roadBridges, nusleBridge } from "./crossings.js";
 import { streets } from "./streets.js";
 import { passengers } from "./passengers.js";
@@ -365,6 +365,19 @@ const lamps = [];
 const bridgeClearance = roadBridges(beam, mesh, lamps).concat(
   zlichov(beam, mesh),
 );
+// Keep trees off the exposed tram curve between Wilsonova and the
+// railway subway, including the low approach beneath the slip road.
+const bolzanova = new T.CatmullRomCurve3(
+  [
+    [-2090, 199, -2893],
+    [-2067, 198, -2891],
+    [-2047, 198, -2897],
+    [-2029, 198.5, -2910],
+    [-2006, 199, -2931],
+    [-1987, 199, -2946],
+  ].map((p) => new V(...p)),
+);
+bridgeClearance.push(...bolzanova.getSpacedPoints(40).map((p) => p.toArray()));
 const railCells = new Map();
 const cellKey = (x, z) => Math.floor(x / 12) * 10000 + Math.floor(z / 12);
 for (const line of [...rails, ...tramClearance, bridgeClearance])
@@ -516,7 +529,7 @@ for (let s = -120; s < 8040; s += 4) {
   }
 }
 upperViaduct(pos, mesh);
-barrandov(beam, mesh, elevation);
+tramBridges(beam, mesh, elevation);
 function sign(label, s, x) {
   const c = document.createElement("canvas");
   c.width = 1024;
@@ -960,6 +973,13 @@ function frame(s, speed) {
     target = suburban ? pos(middle - 16, 0, 1.8) : pos(s - 5, 0, 1.3);
   }
   if (!preview && mode === 0 && !inBore) {
+    // Keep Chase under both Pod Plynojemem and the parallel tramway.
+    if (northDistance > 2690 && northDistance < 3030)
+      eye.lerp(
+        pos(chase - 43, 1.8, 6.35),
+        T.MathUtils.smoothstep(northDistance, 2690, 2760) *
+          (1 - T.MathUtils.smoothstep(northDistance, 2950, 3030)),
+      );
     if (northDistance < 330)
       eye.lerp(
         pos(chase - 42, 1.6, 6.42),

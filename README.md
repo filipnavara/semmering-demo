@@ -30,7 +30,7 @@ The line badge and destination boards change automatically at the stops. Selecti
 
 ## Views along the route
 
-- At Vysočany, switch to Aerial to see the two island platforms and their [canopies](https://g.denik.cz/63/18/praha-vysocany-stanice-vlak-sprava-zeleznic-20230522.jpg). The train passes under Pod Plynojemem at 2.78 km and enters the Vítkov tunnel at 3.79 km. Select **Praha hl. n.** at 6.12 km to start from the original departure point.
+- At Vysočany, switch to Aerial to see the two island platforms and their [canopies](https://g.denik.cz/63/18/praha-vysocany-stanice-vlak-sprava-zeleznic-20230522.jpg). At 2.80 km, Aerial shows the separate road and double-track tram bridges at Pod Plynojemem. The train enters the Vítkov tunnel at 3.79 km. At 5.84 km, look right toward Wilsonova and its ramps over the tramway. The deck heights follow the IPR bridge survey. The short gap between the mapped tram tracks under Wilsonova uses interpolated curves. Select **Praha hl. n.** at 6.12 km to start from the original departure point.
 - At 3.36 km, Scenic view looks across the stairs and pedestrian subways on Vítkov. The paths follow mapped walking routes. Stair dimensions, grades and underpass clearances are approximate.
 - From 4.47 km, the live capsule fades as the camera rises past the National Memorial on Vítkov. At 4.88 km it faces Jan Žižka on horseback, then arcs around the terrace toward Karlín.
 - At 5.23 km, Scenic view looks from Karlínské náměstí past the twin spires of Saints Cyril and Methodius. The camera returns to the train on the approach to hlavní nádraží.

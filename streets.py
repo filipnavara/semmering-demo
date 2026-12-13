@@ -71,6 +71,43 @@ def bake_tram(root):
     Path("barrandov.json").write_text(json.dumps(data.round(3).tolist()) + "\n")
 
 
+def bake_liben(root):
+    """Sample the two tram tracks beside Pod Plynojemem every five metres."""
+    from scipy.interpolate import PchipInterpolator
+
+    segments = []
+    for i in [71, 72]:
+        for j in [67, 68, 69, 70]:
+            tile = json.load(open(root / f"public/data/praha_now/tiles/{i}_{j}.json"))
+            segments.extend(e["pts"] for e in tile["rails"] if e["kind"] == "tram")
+    tracks = [
+        line for line in sh.line_merge(sh.MultiLineString(segments)).geoms
+        if line.distance(sh.Point(690, 4091)) < 25
+    ]
+    assert len(tracks) == 2
+    # Northing and deck level from the joints of IPR Mosty 1000521.
+    levels = np.array([
+        [3988, 228.7], [3994, 229], [4034, 229.4], [4072, 229.3],
+        [4113, 228.3], [4153, 227.3], [4192, 224.6], [4230, 222.7],
+        [4265, 219.8], [4297, 218], [4328, 214.9], [4360, 212.7],
+        [4395, 210.8], [4424, 208.5], [4431, 207.7], [4438, 207.25],
+    ])
+    y = np.arange(4438, 3987, -1)
+    x = np.array([
+        [line.intersection(sh.LineString([(480, n), (750, n)])).x for n in y]
+        for line in tracks
+    ])
+    mid = x.mean(axis=0)
+    distance = np.r_[0, np.cumsum(np.hypot(np.diff(mid), 1))]
+    half = abs(x[1] - x[0]) / (2 * np.hypot(np.gradient(mid), 1))
+    h = PchipInterpolator(*levels.T)(y)
+    samples = np.linspace(0, distance[-1], round(distance[-1] / 5) + 1)
+    profile = np.array([np.interp(samples, distance, a) for a in (mid, h, -y, half)]).T
+    assert np.all((profile[:, 3] > 1.35) & (profile[:, 3] < 2))
+    Path("liben.json").write_text(json.dumps(profile.round(3).tolist()) + "\n")
+    return sh.LineString(np.c_[mid, y]).buffer(4, cap_style="flat")
+
+
 def markings(tile):
     # Palette indices correspond to the render layers in streets.js.
     for key, style in [
@@ -196,8 +233,34 @@ def nusle_underpass(grid, base):
     grid[j[mask], i[mask]] = np.minimum(grid[j[mask], i[mask]], floor[mask])
 
 
+def wilsonova_trams():
+    # The mapped rails stop at either side of the flyover. Match the end
+    # tangents with cubic curves from Bolzanova towards the railway subway.
+    t = np.linspace(0, 1, 41)
+    basis = np.stack([(1-t)**3, 3*t*(1-t)**2, 3*t*t*(1-t), t**3], axis=1)
+    return [
+        sh.LineString(basis @ controls)
+        for controls in [
+            [[-2091.43, 2891.67], [-2069, 2886.7], [-2048, 2890.6], [-2029.06, 2908.03]],
+            [[-2088.35, 2894.53], [-2067, 2891.17], [-2050, 2892.7], [-2029.07, 2912.19]],
+        ]
+    ]
+
+
+def wilsonova_underpass(grid, base):
+    # Recover the street grade across the discontinuity in the height field.
+    x, y = np.rint(([-2060, 2900] - np.array(base)) * 62 / 250).astype(int)
+    j, i = np.mgrid[y - 10:y + 11, x - 13:x + 14]
+    east = base[0] + i * 250 / 62
+    north = base[1] + j * 250 / 62
+    mask = sh.contains_xy(sh.union_all(wilsonova_trams()).buffer(7), east, north)
+    level = np.interp(east, [-2095, -2060, -2026], [199.25, 198.1, 198.45])
+    grid[j[mask], i[mask]] = level[mask]
+
+
 def build(root):
     bake_tram(root)
+    liben = bake_liben(root)
     world = json.load(gzip.open("public/world.bin"))
     base = np.array(world["base"])
     heights = (
@@ -218,6 +281,10 @@ def build(root):
     # These elevated roads are included in the otherwise ground-level
     # paving polygons. Drop their paint and asphalt below the bridge decks.
     overhead = [
+        # Keep the crossing tramway and remove ground-level copies of
+        # the two ramps on either side of Wilsonova.
+        (sh.LineString([(-2058, 2875), (-2033, 2925)]).buffer(5.5), 203.8),
+        (sh.LineString([(-2095, 2873), (-2074, 2913)]).buffer(4.5), 203.5),
         (
             sh.LineString(
                 [
@@ -245,6 +312,14 @@ def build(root):
             open(root / f"public/data/praha_now/tiles/{i + 35}_{j + 37}.json")
         )
         items = list(markings(t))
+        if (i + 35, j + 37) in [(60, 63), (61, 63)]:
+            # Drape the missing section with the same offsets as the adjoining rails.
+            for line in wilsonova_trams():
+                items.append((4, line.buffer(1.7, cap_style="flat")))
+                for sign in (-1, 1):
+                    rail = sh.offset_curve(line, sign * 0.755)
+                    for style, width in [(6, 0.153), (7, 0.061)]:
+                        items.append((style, rail.buffer(width, cap_style="flat")))
         if not items:
             continue
         y, x = np.indices((63, 63)) * 250 / 62
@@ -274,10 +349,15 @@ def build(root):
             ok &= ~(
                 inside_vitkov & (r < 22) & (xyz[:, :, 2].mean(1) < rail_level[k] + 8)
             )
+        # Do not draw a second pair of tram tracks on the railway below.
+        if liben.distance(sh.Point(origin + 125)) < 180:
+            x, y, _ = xyz.mean(1).T
+            tram = np.isin(types[::3], [4, 6, 7])
+            ok &= ~(tram & sh.contains_xy(liben, x, y))
         for footprint, ceiling in overhead:
             if footprint.distance(sh.Point(origin + 125)) < 180:
                 x, y, z = xyz.mean(1).T
-                ok &= ~((z < ceiling) & sh.contains_xy(footprint, x, y))
+                ok &= ~((z < ceiling) & sh.contains_xy(footprint, x, y) & ~np.isin(types[::3], [4, 6, 7]))
         use = np.repeat(ok, 3)
         pts, types = pts[use], types[use]
         counts += np.bincount(types, minlength=8)
