@@ -30,7 +30,6 @@ import { northApproach } from "./north.js";
 import { night, nightLighting } from "./night.js";
 import { zlichov } from "./zlichov.js";
 import { omitOperaShell, stateOpera } from "./opera.js";
-import { miniature } from "./miniature.js";
 import { tramBridges, tramClearance } from "./tram.js";
 import { upperViaduct, roadBridges, nusleBridge } from "./crossings.js";
 import { streets } from "./streets.js";
@@ -45,8 +44,11 @@ import {
   crown,
   grasses,
   shadeTerrain,
+  foliage,
 } from "./scenery.js";
 import { buildRailway, sleeperMaterial } from "./railway.js";
+import { lens } from "./lens.js";
+import { skyDome, environment, sunward, haze } from "./sky.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { railcar } from "./railcar.js";
@@ -56,7 +58,9 @@ const $ = (id) => document.getElementById(id),
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(51, 1, 0.15, 4900);
 const renderer = new T.WebGLRenderer({ canvas: $("view"), antialias: false });
-const photograph = miniature(renderer, cam);
+// The scene is tone mapped once, after the lens, in linear light.
+renderer.toneMapping = T.ACESFilmicToneMapping;
+const photograph = lens(renderer, cam);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 function resize() {
@@ -67,8 +71,12 @@ function resize() {
 }
 resize();
 window.onresize = resize;
-scene.fog = new T.FogExp2(0xd9d3c7, 0.00115);
-const sun = new T.DirectionalLight(0xffe6c6, 3.35);
+scene.fog = new T.FogExp2(0xffffff, 0.00062);
+scene.fog.color.copy(haze[0]);
+const bore = new T.Color(0x18161b);
+// Late-afternoon sun about 35 degrees up, with a blue sky fill about a
+// sixth as strong, so shadows read as shadows instead of as a flatter tint.
+const sun = new T.DirectionalLight(0xfff0dc, 6);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
   left: -88,
@@ -82,8 +90,11 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.045;
 sun.shadow.radius = 2.6;
 sun.shadow.bias = -0.00015;
-const ambient = new T.HemisphereLight(0xf6f1ee, 0xc8ad96, 1.62);
-scene.add(sun, sun.target, ambient);
+const ambient = new T.HemisphereLight(0xcfe0f8, 0x8c8070, 1.05);
+const sky = skyDome();
+scene.add(sky.dome, sun, sun.target, ambient);
+const reflections = environment(renderer, sky.dome, sky.setNight);
+scene.environment = reflections[0];
 function mesh(geo, mat, parent = scene, shadow = true) {
   const m = new T.Mesh(geo, mat);
   m.castShadow = shadow;
@@ -91,42 +102,6 @@ function mesh(geo, mat, parent = scene, shadow = true) {
   parent.add(m);
   return m;
 }
-const sky = mesh(
-  new T.SphereGeometry(4700, 40, 30),
-  new T.ShaderMaterial({
-    side: T.BackSide,
-    uniforms: { night },
-    vertexShader:
-      "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `uniform float night; varying vec3 dir;
- float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
- float noise(vec2 p){
-  vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
- }
- void main(){vec3 v=normalize(dir);float h=max(v.y,0.);
- vec3 col=mix(vec3(.78,.745,.68),vec3(.22,.41,.58),smoothstep(0.,.39,pow(h,.70)));
- float sun=max(dot(v,normalize(vec3(-137.,114.,94.))),0.);
- col+=vec3(.66,.4,.21)*pow(sun,12.)+vec3(1.,.91,.73)*(pow(sun,280.)*.84+pow(sun,12000.)*3.);
- vec2 p=v.xz*1.72/(.07+h);
- p+=.28*vec2(noise(p*3.),noise(p*2.3));
- float bank=noise(p)*.47+noise(p*2.15)*.24+noise(p*4.6)*.14+noise(p*9.8)*.08+noise(p*20.)*.045+noise(p*40.)*.025;
- col=mix(col,mix(vec3(.59,.66,.74),vec3(1.,.98,.94),smoothstep(.5,.71,bank)),smoothstep(.49,.65,bank)*.85*smoothstep(.01,.13,h));
- if(night>.5){
-   vec3 dusk=mix(vec3(.085,.112,.206),vec3(.004,.012,.048),smoothstep(0.,.52,h));
-   vec2 st=v.xz/(1.+h)*365.;
-   float stars=step(.994,hash(floor(st)))*(1.-smoothstep(.04,.44,length(fract(st)-.5)));
-   float moon=length(v-normalize(vec3(-.69,.34,.64)));
-   col=dusk+vec3(.016,.021,.036)*smoothstep(.47,.65,bank)
-        +vec3(.75,.85,1.)*(stars*smoothstep(.03,.24,h)+.14*exp(-moon*13.)+.9*(1.-smoothstep(.022,.023,moon)));
- }
- gl_FragColor=vec4(col,1.);
- #include <colorspace_fragment>
- }`,
-  }),
-  scene,
-  false,
-);
 // The single-file build creates a blob only for the current request.
 async function asset(name, load) {
   if (!window.embedded) return load("./" + name);
@@ -519,6 +494,7 @@ const { headlight } = buildApproach({
   strip,
   sign,
   mesh,
+  plaster,
 });
 northApproach({
   pos,
@@ -530,6 +506,7 @@ northApproach({
   sign,
   onTrack,
   tracks: trackLines,
+  plaster,
 });
 buildRailway(scene, trackLines, beam, rand, points);
 zvahov.zvahovBridge(pos, beam, mesh);
@@ -663,12 +640,8 @@ for (let s = 985; s < 7830; s += 1.4) {
       );
   }
 }
-const plant = new T.MeshLambertMaterial({
-  map: leaves,
-  side: T.DoubleSide,
-  alphaTest: 0.39,
-  vertexColors: true,
-});
+// Shrubs beside the line
+const plant = foliage(leaves);
 for (const [x, y, z] of verge) {
   if (zvahov.inCut(x, z) || byPassage(x, z)) continue;
   const r = rand(),
@@ -756,6 +729,8 @@ const icon = (d, fill = "none") =>
   `<svg viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 function setNight(enabled) {
   night.value = enabled ? 1 : 0;
+  sky.setNight(enabled);
+  scene.environment = reflections[enabled ? 1 : 0];
   lightStation();
   document.body.classList.toggle("night", enabled);
   const button = $("night");
@@ -766,9 +741,9 @@ function setNight(enabled) {
       ? "M12 7a5 5 0 1 0 .01 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
       : "M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z",
   );
-  sun.color.setHex(enabled ? 0x9dbfff : 0xffe6c6);
-  ambient.color.setHex(enabled ? 0xa9c5ff : 0xf6f1ee);
-  ambient.groundColor.setHex(enabled ? 0x54628b : 0xc8ad96);
+  sun.color.setHex(enabled ? 0x9dbfff : 0xfff0dc);
+  ambient.color.setHex(enabled ? 0xa9c5ff : 0xcfe0f8);
+  ambient.groundColor.setHex(enabled ? 0x54628b : 0x8c8070);
 }
 setNight(false);
 $("night").onclick = () => setNight(!night.value);
@@ -909,6 +884,8 @@ canvas.onwheel = (e) =>
   (zoom = T.MathUtils.clamp(zoom * Math.exp(e.deltaY * 0.001), 0.5, 2.3));
 const tripod = trackside(pos, smichov, end, planner.height);
 let flight = planner.plan(pos, smichov, end);
+// Each overpass may name the lateral offset, height and setback of its low
+// camera; the rest use a position just under the deck, beside the running line.
 const lowBridges = [
   [4415, 4460],
   [5380, 5510],
@@ -916,7 +893,9 @@ const lowBridges = [
   [7688, 7704],
   [8698, 8714],
   [10620, 10640],
-  [12488, 12548],
+  // Jinonice: a pier of the Radlická viaduct stands where the usual low
+  // camera would sit. Watch from track level on the far side instead.
+  [12488, 12548, [-2.4, 2.2, 60]],
 ];
 function frame(s, speed) {
   const d = s + prefix;
@@ -950,18 +929,19 @@ function frame(s, speed) {
       : T.MathUtils.smoothstep(d, 465, 516) *
         (1 - T.MathUtils.smoothstep(d, 1580, 1642));
   ambient.intensity = T.MathUtils.lerp(
-    night.value ? 0.61 : 1.42,
-    0.15,
+    night.value ? 0.5 : 1.05,
+    0.16,
     darkness,
   );
-  sun.intensity = (night.value ? 0.69 : 3.35) * (1 - darkness);
+  sun.intensity = (night.value ? 0.85 : 6) * (1 - darkness);
+  renderer.toneMappingExposure = night.value ? 1.25 : 0.7;
   headlight.position.copy(pos(s + 14, 0, 3.8));
   lightScene(s, pos, darkness);
-  headlight.intensity = 49 * darkness + night.value * 18 * (1 - darkness);
+  headlight.intensity = 26 * darkness + night.value * 18 * (1 - darkness);
   scene.fog.color
-    .setHex(night.value ? 0x1d2c50 : 0xd9d3c7)
-    .lerp(new T.Color(0x18161b), darkness);
-  scene.fog.density = (night.value ? 0.00165 : 0.00115) + 0.006 * darkness;
+    .copy(haze[night.value ? 1 : 0])
+    .lerp(bore, darkness);
+  scene.fog.density = (night.value ? 0.001 : 0.00062) + 0.006 * darkness;
 
   train(s, flyover ? 1 : darkness);
   const suburban = line !== "S65";
@@ -1028,12 +1008,15 @@ function frame(s, speed) {
         11.3,
       );
     // Keep the chase camera and its sightline below each low overpass.
-    for (const [start, finish] of lowBridges) {
+    for (const [start, finish, spot] of lowBridges) {
       if (d < start - 65 || d > finish + 165) continue;
       const under =
         T.MathUtils.smoothstep(d, start - 65, start - 12) *
         (1 - T.MathUtils.smoothstep(d, finish + 100, finish + 165));
-      eye.lerp(pos(chase - 35, 1.5, 5.85), under);
+      eye.lerp(
+        pos(chase - (spot?.[2] ?? 35), spot?.[0] ?? 1.5, spot?.[1] ?? 5.85),
+        under,
+      );
     }
     // Rise above the steelwork for a view across the river.
     const fly =
@@ -1143,13 +1126,13 @@ function frame(s, speed) {
       passing,
     });
   }
-  sky.position.copy(eye);
+  sky.dome.position.copy(eye);
   horizon?.(eye);
   sail(d);
   sun.target.position
     .copy(at(s))
     .lerp(target, Math.max(operaView, vinohradyView, waltrovkaView));
-  sun.position.copy(sun.target.position).add(new V(-137, 114, 94));
+  sun.position.copy(sun.target.position).addScaledVector(sunward, 200);
   water(d, performance.now() / 1000);
   // The cutaway fades as the camera leaves the train for a landmark.
   const capsule = flyover ? 1 - touring : 0;
@@ -1162,19 +1145,12 @@ function frame(s, speed) {
           target,
           scenic && inBore ? 1 : touring,
         );
-  const aperture = cab
-    ? 0
-    : operaView
-      ? 0.0055 - 0.0049 * operaView
-      : preview
-        ? 0.008
-        : mode === 2
-          ? T.MathUtils.lerp(0.009, 0.003, Math.min(1, lift / 32))
-          : T.MathUtils.lerp(0.0055, 0.002, scenic && inBore ? 1 : touring);
+  // Cab is a wide, stopped-down lens: everything from the buffer beam to the
+  // horizon is sharp. The exterior cameras use a fast lens for near framing.
   photograph(
     scene,
     subject,
-    aperture,
+    cab ? 8 : 2.8,
     capsule > 0
       ? {
           center: pos(middle, -0.85, 2.8),

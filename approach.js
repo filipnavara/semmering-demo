@@ -1,5 +1,6 @@
 import { riverBridge } from "./river.js";
 import { northPortals } from "./portals.js";
+import { lining as liningMaterial } from "./scenery.js";
 import * as T from "three";
 
 // Distances here run from the centre of the departure platform.
@@ -16,6 +17,7 @@ export function buildApproach({
   strip,
   sign,
   mesh,
+  plaster,
 }) {
   const P = (d, x = 0, y = 0) => pos(d - prefix, x, y);
   const run = (a, b, ...rest) => strip(a - prefix, b - prefix, ...rest);
@@ -27,9 +29,13 @@ export function buildApproach({
   const iron = 0x33474b,
     green = 0x396259,
     cream = 0xe6dfc7;
-  const pane = new T.MeshPhongMaterial({
-    color: 0xb6d5dc,
-    opacity: 0.32,
+  // Glazing that mirrors the sky. Reflection, not tint, is what makes it
+  // read as glass from below.
+  const pane = new T.MeshStandardMaterial({
+    color: 0xeef4f6,
+    metalness: 0.7,
+    roughness: 0.18,
+    opacity: 0.14,
     transparent: true,
     side: T.DoubleSide,
     depthWrite: false,
@@ -122,13 +128,13 @@ export function buildApproach({
       run(d, d + 5, 0, 6.12, 0.03, 0.03, 0x41392e);
   }
   // The Vinohrady bore, with a second track and small maintenance lights.
-  const shell = new T.MeshLambertMaterial({
-    color: 0x6a6561,
-    side: T.DoubleSide,
-    flatShading: true,
+  const shell = liningMaterial(0x615d58, plaster);
+  // Four times a white surface: bright enough to read as a source.
+  const glow = new T.MeshBasicMaterial({
+    color: new T.Color(0xffe6ac).multiplyScalar(4),
   });
-  const glow = new T.MeshBasicMaterial({ color: 0xffe6ac });
-  const lining = [];
+  const lining = [],
+    chainage = [];
   const ring = (d, i, r = 5.1) =>
     P(
       d,
@@ -147,6 +153,17 @@ export function buildApproach({
         c = ring(d + 6, i + 1),
         e = ring(d + 6, i);
       lining.push(a, b, c, a, c, e);
+      const u = i / 14,
+        v = (i + 1) / 14;
+      for (const pair of [
+        [u, d],
+        [v, d],
+        [v, d + 6],
+        [u, d],
+        [v, d + 6],
+        [u, d + 6],
+      ])
+        chainage.push(...pair);
       if (d % 24 === 0 || d === 1626)
         beam(ring(d, i, 5), ring(d, i + 1, 5), 0.3, 0.19, 0x443f3b);
     }
@@ -162,6 +179,7 @@ export function buildApproach({
     }
   }
   const bore = new T.BufferGeometry().setFromPoints(lining);
+  bore.setAttribute("chainage", new T.Float32BufferAttribute(chainage, 2));
   bore.computeVertexNormals();
   mesh(bore, shell);
   northPortals(P, beam, mesh, street);

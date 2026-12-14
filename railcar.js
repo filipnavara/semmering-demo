@@ -23,11 +23,13 @@ export function plate(text, width, height, background, foreground) {
   );
 }
 
+// Tinted glass: a dark, sharp mirror for the sky, with the saloon lighting
+// showing through after dark.
 function glazing(litLength) {
-  const mat = new T.MeshPhongMaterial({
-    color: 0x152931,
-    shininess: 85,
-    specular: 0x92bcd6,
+  const mat = new T.MeshStandardMaterial({
+    color: 0x1c2a34,
+    roughness: 0.07,
+    metalness: 0.55,
   });
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -41,16 +43,10 @@ function glazing(litLength) {
       shader.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
- vec3 R=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
- float skyline=.09+.043*sin(R.x*23.)+.027*sin(R.z*51.);
- float sky=smoothstep(skyline-.055,skyline+.055,R.y);
- float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
- vec3 tint=mix(vec3(.016,.039,.037),vec3(.11,.205,.29),sky);
- outgoingLight+=tint*(.48+edge)*daylight;
  float lit=1.-smoothstep(litLength,litLength+2.15,abs(panePos.z));
  float shade=smoothstep(2.07,2.88,panePos.y);
  if(litLength>9.)shade=.61+.34*shade;
- outgoingLight+=(1.-daylight)*lit*vec3(1.,.615,.26)*(.27+.67*shade);
+ outgoingLight+=(1.-daylight)*lit*vec3(1.,.615,.26)*(.27+.67*shade)*2.2;
  #include <opaque_fragment>`,
       );
     shader.fragmentShader =
@@ -94,10 +90,11 @@ export function coach(scene, mesh, litLength = 4.2) {
     add(g, x, y, z, color);
   }
   function finish() {
-    const enamel = new T.MeshPhongMaterial({
+    // Vehicle paint: a broad, soft gloss that carries the sky's colour.
+    const enamel = new T.MeshStandardMaterial({
       vertexColors: true,
-      shininess: 31,
-      specular: 0x363633,
+      roughness: 0.42,
+      metalness: 0.04,
     });
     mesh(mergeGeometries(parts), enamel, root);
     const windowMaterial = glazing(litLength);

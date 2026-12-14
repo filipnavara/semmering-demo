@@ -16,7 +16,8 @@ function gravel(random) {
   function stone(u, v) {
     let best = Infinity,
       second = Infinity,
-      light = 0;
+      light = 0,
+      hue = 0;
     for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++)
       for (let k = Math.floor(u) - 1; k <= Math.floor(u) + 1; k++) {
         const [a, b, tone] =
@@ -28,22 +29,28 @@ function gravel(random) {
           second = best;
           best = r;
           light = 0.74 + 0.62 * tone + 0.24 * (dx + dy);
+          hue = tone - 0.5;
         } else second = Math.min(second, r);
       }
-    return light * (second - best < 0.08 ? 0.62 : 1);
+    // Each stone keeps its own tint: cool granite, with a few warm or dark.
+    return [
+      [124 + 24 * hue, 123 + 8 * hue, 121 - 22 * hue],
+      light * (second - best < 0.08 ? 0.62 : 1),
+    ];
   }
   for (let i = 0; i < size * size; i++) {
     const x = (i % size) / size - 0.5;
+    const [tint, face] = stone(
+      (x + 0.5) * cells,
+      (Math.floor(i / size) * cells) / size,
+    );
     const shade =
       (0.55 + 0.45 * Math.min(1, Math.abs(x) * 4)) *
       (0.86 + 0.28 * random()) *
-      stone((x + 0.5) * cells, (Math.floor(i / size) * cells) / size) *
+      face *
       (1 - 0.32 * Math.exp(-(((Math.abs(x) - 0.172) / 0.03) ** 2)));
     const grey = random() * 22;
-    pixels.set(
-      [(133 + grey) * shade, (121 + grey) * shade, (110 + grey) * shade, 255],
-      4 * i,
-    );
+    pixels.set([...tint.map((c) => (c + grey) * shade), 255], 4 * i);
   }
   const tex = new T.DataTexture(new Uint8Array(pixels.buffer), size, size);
   tex.colorSpace = T.SRGBColorSpace;
@@ -61,10 +68,11 @@ export function buildRailway(scene, lines, beam, random, route) {
     map: gravel(random),
     side: T.DoubleSide,
   });
-  const steel = new T.MeshPhongMaterial({
-    color: 0xcacccd,
-    specular: 0x858380,
-    shininess: 25,
+  // Polished steel: the rail heads pick up the sky from the environment map.
+  const steel = new T.MeshStandardMaterial({
+    color: 0xd8dbdd,
+    metalness: 1,
+    roughness: 0.3,
     side: T.DoubleSide,
   });
   const rust = new T.MeshLambertMaterial({

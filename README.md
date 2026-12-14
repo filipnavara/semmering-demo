@@ -2,9 +2,9 @@
 
 [Ride the live demo](https://filipnavara.github.io/semmering-demo/) · [Download the standalone HTML](https://raw.githubusercontent.com/filipnavara/semmering-demo/main/Semmering.html)
 
-![Model railway crossing the Hlubočepy viaduct](preview.jpg)
+![The S65 railcar pair crossing the Hlubočepy viaduct](preview.jpg)
 
-The exterior cameras follow the train with shallow depth of field. Switch to Cab for a sharp view ahead.
+The ride is lit and tone mapped like film: sunlight on polished rail heads, sky in the train's glazing, and haze that thins with distance. Every camera is sharp from a few metres out to the horizon. Only near foreground, such as a close bracket or wire, softens.
 
 Open **Semmering.html** in a recent WebGL 2 browser. It includes the renderer, route and scenery and works from disk. Press **Start ride** to leave Praha-Vysočany. The default 3× ride takes about seven minutes on a machine capable of rendering in real time.
 
@@ -48,6 +48,10 @@ The line badge and destination boards change automatically at the stops. Selecti
 - At 18.10–18.63 km, Scenic view follows the railway past [Waltrovka](https://www.archiweb.cz/en/n/press/waltrovka). Look for Dynamica, the twin rounded towers of Aviatica, the two Mechanica offices and Walter. The camera rises over the platform for the final stop.
 
 The chimney stacks, skylights, mouldings and courtyard gardens are procedural. Run `python3 courtyards.py` with NumPy, SciPy and Shapely 2.1 to regenerate the garden locations from the baked city mesh.
+
+## Rendering
+
+The scene renders into a linear HDR buffer and passes through `lens.js`: a thin-lens depth of field focused by view depth over a 24 mm-high sensor at f/2.8 (f/8 in Cab), veiling glare from light above white, and a single ACES tone mapping at the end. `sky.js` draws the sky in linear radiance and filters it into an environment map for the standard materials, which cover the rail heads, train paint and glazing. Day and night each use their own filtered sky. Ground turf, tree crowns and tunnel soot are procedural, so no textures were added to `public/`. Distant terrain fades into the same haze colour as the horizon.
 
 ## Development
 

@@ -127,7 +127,8 @@ export function cityMaterial(facade, plaster) {
       float lit=smoothstep(.57,.61,room);
       windows=night*lit*pane*pane*mix(vec3(.32,.13,.033),vec3(.95,.63,.3),fract(room*132.));
       float sky=clamp(reflect(normalize(local-cameraPosition),n).y*1.8+.28,0.,1.);
-      diffuseColor.rgb+=pane*(vec3(.04,.081,.13)*sky+vec3(.24,.116,.032)*smoothstep(.95,.99,room));
+      // Glass takes the sky's own brightness, not a flat tint.
+      diffuseColor.rgb+=pane*(vec3(.2,.27,.38)*sky+vec3(.24,.116,.032)*smoothstep(.95,.99,room));
       float sill=fract(vBay.y);
       // Render the horizontal mouldings and a deeper cornice under the eaves.
       float moulding=exp(-abs(sill-.075)*75.)-.9*exp(-abs(sill-.123)*48.);
@@ -152,7 +153,50 @@ export function cityMaterial(facade, plaster) {
   return mat;
 }
 
-// Radial foliage sprays with outward-facing normals and a darker crown interior.
+// Foliage lit as thin leaves. Normals are not flipped for the reverse side
+// of a card, so a crown seen from any angle shades as one rounded mass.
+// Light wraps around each blade, and what the sun sends through from behind
+// shows as a yellow-green glow instead of a black card.
+export function foliage(map) {
+  const material = new T.MeshLambertMaterial({
+    map,
+    side: T.DoubleSide,
+    alphaTest: 0.39,
+    vertexColors: true,
+  });
+  // Multisampling then resolves the cut-out edges instead of staircases.
+  material.alphaToCoverage = true;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <normal_fragment_begin>",
+        `#include <normal_fragment_begin>
+        normal=normalize(vNormal);`,
+      )
+      .replace(
+        "#include <lights_lambert_pars_fragment>",
+        `#include <lights_lambert_pars_fragment>
+        #undef RE_Direct
+        void RE_Direct_Leaf(
+          const in IncidentLight directLight, const in vec3 geometryPosition,
+          const in vec3 geometryNormal, const in vec3 geometryViewDir,
+          const in vec3 geometryClearcoatNormal, const in LambertMaterial material,
+          inout ReflectedLight reflectedLight
+        ) {
+          float facing=dot(geometryNormal,directLight.direction);
+          vec3 irradiance=(saturate(facing)*.78+.22)*directLight.color;
+          reflectedLight.directDiffuse+=irradiance*BRDF_Lambert(material.diffuseColor);
+          reflectedLight.directDiffuse+=saturate(-facing)*directLight.color*BRDF_Lambert(material.diffuseColor*vec3(1.15,1.1,.35))*.85;
+        }
+        #define RE_Direct RE_Direct_Leaf`,
+      );
+  };
+  return material;
+}
+
+// Radial foliage sprays. Normals follow the surface of the crown rather than
+// each card, giving a lit crown and a shaded underside in place of a stack of
+// flat cut-outs.
 export function crown(random) {
   const pos = [],
     uv = [],
@@ -171,25 +215,33 @@ export function crown(random) {
     ]) {
       const a = (u - 0.5) * width,
         b = (v - 0.5) * height;
-      pos.push(x + a * c + b * tilt * s, y + b, z - a * s + b * tilt * c);
-      normals.push(s * 0.68, 0.74, c * 0.68);
+      const px = x + a * c + b * tilt * s,
+        py = y + b,
+        pz = z - a * s + b * tilt * c;
+      pos.push(px, py, pz);
+      // Ellipsoid normal: wider than it is tall, centred on the spray ring.
+      const nx = px / 0.78,
+        ny = (py - 0.12) / 0.66,
+        nz = pz / 0.78;
+      const length = Math.hypot(nx, ny, nz) || 1;
+      normals.push(nx / length, ny / length, nz / length);
       uv.push((0.02 + 0.96 * u) / 3, 0.02 + 0.96 * v);
-      const f = (0.47 + 0.53 * v) * light;
+      const f = (0.84 + 0.16 * v) * light;
       tints.push(f, f, f);
     }
   }
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 18; i++) {
     const a = i * 2.4,
-      r = i < 9 ? 0.52 : i < 14 ? 0.3 : 0;
+      r = i < 10 ? 0.52 : i < 15 ? 0.3 : 0;
     spray(
       a,
       Math.sin(a) * r,
-      (i < 9 ? -0.22 : i < 14 ? 0.27 : 0.53) + random() * 0.17,
+      (i < 10 ? -0.22 : i < 15 ? 0.27 : 0.53) + random() * 0.17,
       Math.cos(a) * r,
       1.35 + random() * 0.35,
       1.37 + random() * 0.36,
       0.3 + random() * 0.4,
-      0.79 + random() * 0.33,
+      0.88 + random() * 0.22,
     );
   }
   const g = new T.BufferGeometry();
@@ -201,6 +253,59 @@ export function crown(random) {
   ])
     g.setAttribute(key, new T.Float32BufferAttribute(data, size));
   return g;
+}
+
+// Tileable turf seen from above: short blades over darker thatch, with soft
+// clumps breaking up the evenness. The land-cover survey only gives the
+// ground a colour; this gives it a surface wherever the camera comes close.
+function turf() {
+  const n = 512,
+    canvas = document.createElement("canvas");
+  canvas.width = canvas.height = n;
+  const ctx = canvas.getContext("2d");
+  let seed = 431;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const wrap = (x, y, draw) => {
+    for (const dx of x < 48 ? [0, n] : x > n - 48 ? [0, -n] : [0])
+      for (const dy of y < 48 ? [0, n] : y > n - 48 ? [0, -n] : [0])
+        draw(x + dx, y + dy);
+  };
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0, 0, n, n);
+  for (let i = 0; i < 220; i++) {
+    const x = random() * n,
+      y = random() * n,
+      r = 12 + random() * 30,
+      tone = random() < 0.5 ? 74 : 186;
+    wrap(x, y, (X, Y) => {
+      const g = ctx.createRadialGradient(X, Y, 0, X, Y, r);
+      g.addColorStop(0, `rgba(${tone},${tone},${tone},.62)`);
+      g.addColorStop(1, "rgba(128,128,128,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(X - r, Y - r, 2 * r, 2 * r);
+    });
+  }
+  ctx.lineCap = "round";
+  for (let i = 0; i < 7000; i++) {
+    const x = random() * n,
+      y = random() * n,
+      angle = random() * 6.283,
+      length = 3 + random() * 7,
+      tone = 70 + ((random() * 125) | 0);
+    ctx.strokeStyle = `rgb(${(tone * 0.84) | 0},${tone},${(tone * 0.56) | 0})`;
+    ctx.lineWidth = 0.9 + random() * 1.1;
+    wrap(x, y, (X, Y) => {
+      ctx.beginPath();
+      ctx.moveTo(X, Y);
+      ctx.lineTo(X + Math.cos(angle) * length, Y + Math.sin(angle) * length);
+      ctx.stroke();
+    });
+  }
+  const tex = new T.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  // Heavy anisotropy combs the blades into streaks on slopes seen edge-on.
+  tex.anisotropy = 4;
+  return tex;
 }
 
 // Tileable granules at several scales, like foam scatter on a painted base.
@@ -257,8 +362,14 @@ export function shadeTerrain(land, trees, base, plaster, occlusion, extent) {
   }
   const ao = new T.CanvasTexture(c);
   ao.flipY = false;
+  const blades = turf();
+  // The same tile doubles as a shallow relief under raking sunlight.
+  blades.repeat.set(extent.x / 2.6, extent.y / 2.6);
+  land.bumpMap = blades;
+  land.bumpScale = 0.02;
   land.onBeforeCompile = (shader) => {
     shader.uniforms.scatter = { value: scatter() };
+    shader.uniforms.turf = { value: blades };
     shader.uniforms.extent = { value: extent };
     // Preserve the distant hillside under Petřín and Hradčany.
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -273,7 +384,7 @@ export function shadeTerrain(land, trees, base, plaster, occlusion, extent) {
     shader.uniforms.understory = { value: ao };
     shader.uniforms.grit = { value: plaster };
     shader.fragmentShader =
-      "uniform vec2 extent;uniform sampler2D understory,grit,cityShadow,scatter;\n" +
+      "uniform vec2 extent;uniform sampler2D understory,grit,cityShadow,scatter,turf;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -292,6 +403,13 @@ export function shadeTerrain(land, trees, base, plaster, occlusion, extent) {
     float noise=.55*texture2D(grit,p*.32).r+.45*texture2D(grit,p*.037).g+.6*flecks+.4*tufts;
     float water=smoothstep(.12,.22,diffuseColor.b-diffuseColor.r);
     diffuseColor.rgb*=mix(vec3(.94),field,green)*(.6+.42*noise)*shade;
+    // Blade-level detail where the camera is close enough to see it. The
+    // blades carry their own tint over grass and only grain over paving.
+    float near=1.-smoothstep(35.,130.,length(vViewPosition));
+    vec3 blade=texture2D(turf,p*.385).rgb*1.984-1.;
+    vec3 clump=texture2D(turf,p*.071+vec2(.31,.67)).rgb*1.984-1.;
+    vec3 blades=blade*.62+clump*.9;
+    diffuseColor.rgb*=1.+blades*green*near+vec3(dot(blades,vec3(.333))*.45*(1.-green)*near);
     if(water>0.){
       float ripples=texture2D(grit,p*vec2(.13,.74)).r;
       float shine=pow(max(0.,sin(p.y*8.+ripples*33.)),10.);
@@ -418,4 +536,35 @@ export function rooftops(scene, g, ground) {
   });
   batch.castShadow = batch.receiveShadow = true;
   scene.add(batch);
+}
+
+// Sooty tunnel lining. Each bore supplies a chainage attribute carrying the
+// position across its arc and the distance along the line, so the grime
+// thickens toward the crown and casting joints fall at regular intervals.
+export function lining(color, plaster) {
+  const material = new T.MeshLambertMaterial({ color, side: T.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.grime = { value: plaster };
+    shader.vertexShader =
+      "attribute vec2 chainage;varying vec2 vLine;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvLine=chainage;",
+      );
+    shader.fragmentShader =
+      "uniform sampler2D grime;varying vec2 vLine;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+      float crown=sin(vLine.x*3.14159);
+      float dirt=texture2D(grime,vec2(vLine.x*61.,vLine.y*.19)).r;
+      float streak=texture2D(grime,vec2(vLine.x*9.,vLine.y*.013)).g;
+      // Soot gathers on the vault; damp runs down the walls in long streaks.
+      diffuseColor.rgb*=(.84+.26*dirt)*(1.-crown*crown*(.46+.22*dirt));
+      diffuseColor.rgb*=1.-(1.-crown)*(1.-streak)*.3;
+      diffuseColor.rgb*=1.-.42*(1.-smoothstep(0.,.1,abs(fract(vLine.y/8.+.5)-.5)*8.));
+      `,
+      );
+  };
+  return material;
 }

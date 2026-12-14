@@ -1,4 +1,5 @@
 import * as T from "three";
+import { lining as liningMaterial } from "./scenery.js";
 
 // Chainage from the middle of the Vysočany island platform, in metres.
 export function northApproach({
@@ -11,6 +12,7 @@ export function northApproach({
   sign,
   onTrack,
   tracks,
+  plaster,
 }) {
   const P = (d, x = 0, h = 0) => pos(d - smichov, x, h);
   const run = (a, b, x, y, w, h, c) => beam(P(a, x, y), P(b, x, y), w, h, c);
@@ -192,14 +194,18 @@ export function northApproach({
         beam(a.clone().add(down), b.clone().add(down), 4.8, 1.42, concrete);
       }
   }
-  vitkov(P, beam, mesh);
+  vitkov(P, beam, mesh, plaster);
 }
 
-function vitkov(P, beam, mesh) {
+function vitkov(P, beam, mesh, plaster) {
   const lining = [],
+    chainage = [],
     masonry = [];
   const quad = (dest, a, b, c, d) => dest.push(a, b, c, a, c, d);
-  const light = new T.MeshBasicMaterial({ color: 0xffe6aa });
+  // Four times a white surface: bright enough to read as a source.
+  const light = new T.MeshBasicMaterial({
+    color: new T.Color(0xffe6aa).multiplyScalar(4),
+  });
   for (const [center, start, end] of [
     [-2, 3792, 5140],
     [14.5, 3792, 5140],
@@ -212,11 +218,32 @@ function vitkov(P, beam, mesh) {
       );
     for (let s = start; s < end; s += 8) {
       const t = Math.min(s + 8, end);
-      for (let i = 0; i < 20; i++)
+      for (let i = 0; i < 20; i++) {
+        const u = i / 20,
+          v = (i + 1) / 20;
         quad(lining, ring(s, i), ring(s, i + 1), ring(t, i + 1), ring(t, i));
+        for (const pair of [
+          [u, s],
+          [v, s],
+          [v, t],
+          [u, s],
+          [v, t],
+          [u, t],
+        ])
+          chainage.push(...pair);
+      }
       for (const f of [-1, 1]) {
         const x = center + 5.32 * f;
         quad(lining, P(s, x, -1), P(t, x, -1), P(t, x, 3.13), P(s, x, 3.13));
+        for (const pair of [
+          [0, s],
+          [0, t],
+          [0.05, t],
+          [0, s],
+          [0.05, t],
+          [0.05, s],
+        ])
+          chainage.push(...pair);
         if (center < 0) {
           beam(
             P(s, x - f * 0.6, 0.37),
@@ -275,12 +302,14 @@ function vitkov(P, beam, mesh) {
       );
     }
   }
-  for (const [faces, color] of [
-    [lining, 0x77746d],
-    [masonry, 0xb5b0a7],
-  ]) {
-    const geo = new T.BufferGeometry().setFromPoints(faces);
-    geo.computeVertexNormals();
-    mesh(geo, new T.MeshLambertMaterial({ color, side: T.DoubleSide }));
-  }
+  const skin = new T.BufferGeometry().setFromPoints(lining);
+  skin.setAttribute("chainage", new T.Float32BufferAttribute(chainage, 2));
+  skin.computeVertexNormals();
+  mesh(skin, liningMaterial(0x6b6761, plaster));
+  const face = new T.BufferGeometry().setFromPoints(masonry);
+  face.computeVertexNormals();
+  mesh(
+    face,
+    new T.MeshLambertMaterial({ color: 0xb5b0a7, side: T.DoubleSide }),
+  );
 }
